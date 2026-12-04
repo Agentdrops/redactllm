@@ -126,7 +126,7 @@ def test_off_switch_env(flavor, monkeypatch):
 
 @pytest.mark.parametrize("flavor", FLAVORS)
 def test_on_error_block_and_passthrough(flavor, monkeypatch):
-    import redactllm.transport as t
+    import redactllm.http.transport as t
 
     def boom(*a, **k):
         raise RuntimeError("detector crashed")

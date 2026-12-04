@@ -117,7 +117,7 @@ def test_off_switch(monkeypatch):
 def test_failure_blocks_by_default(monkeypatch):
     model = ScriptedModel(script=[lambda ms: AIMessage(content="ok")])
     mw = RedactionMiddleware()
-    monkeypatch.setattr(redactllm.engine.Redactor, "redact", lambda *a, **k: 1 / 0)
+    monkeypatch.setattr(redactllm.Redactor, "redact", lambda *a, **k: 1 / 0)
     with pytest.raises(redactllm.RedactionError):
         create_agent(model=model, middleware=[mw]).invoke({"messages": [HumanMessage(MSG)]})
     assert model.seen == []  # nothing reached the model
@@ -126,7 +126,7 @@ def test_failure_blocks_by_default(monkeypatch):
 def test_failure_passthrough(monkeypatch):
     redactllm.configure(on_error="passthrough")
     model = ScriptedModel(script=[lambda ms: AIMessage(content="ok")])
-    monkeypatch.setattr(redactllm.engine.Redactor, "redact", lambda *a, **k: 1 / 0)
+    monkeypatch.setattr(redactllm.Redactor, "redact", lambda *a, **k: 1 / 0)
     create_agent(model=model, middleware=[RedactionMiddleware()]).invoke({"messages": [HumanMessage(MSG)]})
     assert model.seen[0][-1].content == MSG
 

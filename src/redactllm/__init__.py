@@ -22,27 +22,23 @@ __version__ = "0.1.0"
 from typing import Iterable, Mapping, Optional
 
 from . import reveal
-from .addresses import AddressDetector
-from .detectors import Detector, PatternDetector, Span
-from .engine import (
+from .core.config import (
     Config,
-    Entity,
-    Redactor,
-    RedactResult,
     configure,
-    context,
     default_redactor,
     effective_mode,
     enabled,
     get_config,
     on_redact,
     reset,
-    session,
 )
+from .core.redactor import Entity, Redactor, RedactResult, context, session
+from .core.vault import StreamRestorer, Vault
+from .detection.addresses import AddressDetector
+from .detection.base import Detector, PatternDetector, Span
+from .detection.names import PersonDetector
 from .exceptions import ConfigError, RedactionError, RedactLLMError
-from .names import PersonDetector
-from .transport import async_http_client, http_client, install, installed, uninstall, unwrap, wrap
-from .vault import StreamRestorer, Vault
+from .http.transport import async_http_client, http_client, install, installed, uninstall, unwrap, wrap
 
 
 def redact(text: str, *, vault: Optional[Vault] = None) -> RedactResult:

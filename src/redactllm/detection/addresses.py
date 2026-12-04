@@ -27,7 +27,7 @@ from __future__ import annotations
 import re
 from typing import Iterator, List, NamedTuple, Optional
 
-from .detectors import Detector, Span
+from .base import Detector, Span
 from .wordlists import ADDRESS_GLUED_SUFFIXES, ADDRESS_SUFFIXES, ADDRESS_UNITS, CITIES, FUNCTION_WORDS, STATES
 
 

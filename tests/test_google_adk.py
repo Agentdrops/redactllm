@@ -210,7 +210,7 @@ def test_off_switches(monkeypatch):
 
 def test_failure_blocks_by_default(monkeypatch):
     llm = ScriptedLlm(model="scripted", script=[lambda r: [text_reply("ok")]])
-    monkeypatch.setattr(redactllm.engine.Redactor, "redact", lambda *a, **k: 1 / 0)
+    monkeypatch.setattr(redactllm.Redactor, "redact", lambda *a, **k: 1 / 0)
     with pytest.raises(Exception) as info:  # ADK wraps plugin errors in a RuntimeError
         run(Agent(name="a", model=llm))
     assert isinstance(info.value, redactllm.RedactionError) or isinstance(
@@ -222,7 +222,7 @@ def test_failure_blocks_by_default(monkeypatch):
 def test_failure_passthrough(monkeypatch):
     redactllm.configure(on_error="passthrough")
     llm = ScriptedLlm(model="scripted", script=[lambda r: [text_reply("ok")]])
-    monkeypatch.setattr(redactllm.engine.Redactor, "redact", lambda *a, **k: 1 / 0)
+    monkeypatch.setattr(redactllm.Redactor, "redact", lambda *a, **k: 1 / 0)
     run(Agent(name="a", model=llm))
     assert last_text(llm.seen[0]) == MSG
 

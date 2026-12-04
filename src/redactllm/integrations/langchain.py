@@ -32,9 +32,9 @@ try:  # newer LangChain 1.x only
 except ImportError:  # pragma: no cover
     ExtendedModelResponse = None  # type: ignore[assignment,misc]
 
-from ..engine import Redactor
-from ..payloads import _content, _Counter, restore_json
-from ..vault import Vault
+from ..core.redactor import Redactor
+from ..core.vault import Vault
+from ..http.payloads import RedactionCounter, redact_content, restore_json
 from ._common import guarded_redact
 
 __all__ = ["RedactionMiddleware"]
@@ -43,9 +43,9 @@ __all__ = ["RedactionMiddleware"]
 # --------------------------------------------------------------------------- requests
 
 
-def _redact_blocks(c: _Counter, content: Any) -> Any:
+def _redact_blocks(c: RedactionCounter, content: Any) -> Any:
     """String content, or a list of content blocks (provider-native or LangChain standard)."""
-    content = _content(c, content)  # text, Anthropic tool_use / tool_result
+    content = redact_content(c, content)  # text, Anthropic tool_use / tool_result
     if not isinstance(content, list):
         return content
     out = []
@@ -63,7 +63,7 @@ def _redact_blocks(c: _Counter, content: Any) -> Any:
     return out
 
 
-def _redact_message(c: _Counter, msg: BaseMessage) -> BaseMessage:
+def _redact_message(c: RedactionCounter, msg: BaseMessage) -> BaseMessage:
     update: dict = {"content": _redact_blocks(c, msg.content)}
     if isinstance(msg, AIMessage):
         if msg.tool_calls:
@@ -81,7 +81,7 @@ def _redact_message(c: _Counter, msg: BaseMessage) -> BaseMessage:
     return msg.model_copy(update=update)
 
 
-def _redact_raw_call(c: _Counter, tc: Any) -> Any:
+def _redact_raw_call(c: RedactionCounter, tc: Any) -> Any:
     if isinstance(tc, dict) and isinstance(tc.get("function"), dict):
         fn = tc["function"]
         if isinstance(fn.get("arguments"), str):
@@ -156,7 +156,7 @@ class RedactionMiddleware(AgentMiddleware):
         self.redactor = redactor
 
     def _prepare(self, request: ModelRequest) -> tuple:
-        def run(c: _Counter) -> dict:
+        def run(c: RedactionCounter) -> dict:
             overrides: dict = {"messages": [_redact_message(c, m) for m in request.messages]}
             if request.system_message is not None:
                 overrides["system_message"] = _redact_message(c, request.system_message)

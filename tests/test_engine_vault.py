@@ -83,7 +83,7 @@ def test_stream_restorer_char_by_char():
 def test_audit_listener_counts_only():
     events = []
     redactllm.on_redact(events.append)
-    from redactllm.engine import emit_audit
+    from redactllm.core.config import emit_audit
 
     emit_audit({"direction": "request", "mode": "redact", "counts": {"PHONE": 1}})
     assert events == [{"direction": "request", "mode": "redact", "counts": {"PHONE": 1}}]

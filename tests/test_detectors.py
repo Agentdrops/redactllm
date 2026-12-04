@@ -1,8 +1,8 @@
 import pytest
 
 import redactllm
-from redactllm import validators as v
-from redactllm.detectors import Span
+from redactllm.detection import validators as v
+from redactllm.detection.base import Span
 
 
 def labels(text):

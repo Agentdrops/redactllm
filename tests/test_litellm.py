@@ -116,7 +116,7 @@ def test_mode_off_and_detect(seen, monkeypatch):
 
 
 def test_failure_blocks(seen, monkeypatch):
-    monkeypatch.setattr(redactllm.engine.Redactor, "redact", lambda *a, **k: 1 / 0)
+    monkeypatch.setattr(redactllm.Redactor, "redact", lambda *a, **k: 1 / 0)
     with pytest.raises(redactllm.RedactionError):
         rl.completion(model="openai/gpt-6", messages=MESSAGES)
     assert seen == []

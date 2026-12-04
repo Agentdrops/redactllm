@@ -40,9 +40,9 @@ except ImportError as exc:  # pragma: no cover - exercised only without google-a
         'redactllm.integrations.google_adk needs Google ADK: pip install "redactllm[google-adk]"'
     ) from exc
 
-from ..engine import Redactor, session
-from ..payloads import _Counter, restore_json
-from ..vault import StreamRestorer, Vault
+from ..core.redactor import Redactor, session
+from ..core.vault import StreamRestorer, Vault
+from ..http.payloads import RedactionCounter, restore_json
 from ._common import guarded_redact
 
 __all__ = ["RedactionPlugin"]
@@ -51,7 +51,7 @@ __all__ = ["RedactionPlugin"]
 # --------------------------------------------------------------------------- requests
 
 
-def _redact_part(c: _Counter, part: types.Part) -> types.Part:
+def _redact_part(c: RedactionCounter, part: types.Part) -> types.Part:
     """A new Part with user text masked. Nested objects are shared with session history in ADK,
     so nothing is changed in place."""
     update: Dict[str, Any] = {}
@@ -72,7 +72,7 @@ def _redact_part(c: _Counter, part: types.Part) -> types.Part:
     return part.model_copy(update=update) if update else part
 
 
-def _redact_content(c: _Counter, content: Any) -> Any:
+def _redact_content(c: RedactionCounter, content: Any) -> Any:
     if isinstance(content, str):
         return c.text(content)
     if isinstance(content, types.Part):
@@ -84,7 +84,7 @@ def _redact_content(c: _Counter, content: Any) -> Any:
     return content
 
 
-def _redact_request(c: _Counter, llm_request: LlmRequest) -> Tuple[list, Any]:
+def _redact_request(c: RedactionCounter, llm_request: LlmRequest) -> Tuple[list, Any]:
     # New part lists for the existing Content objects: ADK tracks some contents by identity.
     parts = [[_redact_part(c, p) for p in content.parts or []] for content in llm_request.contents]
     system = None

@@ -21,7 +21,7 @@ from __future__ import annotations
 import re
 from typing import Iterable, Iterator, List, NamedTuple, Optional, Set, Tuple
 
-from .detectors import Detector, Span
+from .base import Detector, Span
 from .wordlists import (
     ADDRESS_SUFFIXES,
     CITIES,
