@@ -18,3 +18,9 @@ First release.
 - Production safety: `mode` (redact / detect / off), `REDACTLLM_MODE` env override,
   `on_error` (block / passthrough), audit callbacks with counts only.
 - `redactllm` command-line tool.
+- LangChain: `redactllm.integrations.langchain.RedactionMiddleware` for `create_agent` (LangChain 1.0+).
+  Masks every model call, restores replies, tool-call arguments and structured output, so tools get
+  real values. Works with any LangChain chat model. Extra: `redactllm[langchain]`.
+- LiteLLM: `redactllm.integrations.litellm.completion` / `acompletion` for the SDK (any provider,
+  streaming included), and `RedactLLMGuardrail` for the LiteLLM Proxy (`/chat/completions`, streamed
+  or not, per-request vaults). Extra: `redactllm[litellm]`.

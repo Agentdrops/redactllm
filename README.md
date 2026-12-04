@@ -58,6 +58,60 @@ aclient = AsyncAnthropic(http_client=redactllm.async_http_client())
 including clients created inside frameworks that use these SDKs. Clients created *before*
 `install()` aren't affected; use `wrap()` for those.
 
+### LangChain agents
+
+```bash
+pip install "redactllm[langchain]"
+```
+
+```python
+from langchain.agents import create_agent
+from redactllm.integrations.langchain import RedactionMiddleware
+
+agent = create_agent(model="google_genai:gemini-3-pro", tools=[send_sms], middleware=[RedactionMiddleware()])
+```
+
+Works with any chat model LangChain supports (Gemini, Bedrock, Ollama, Mistral...), not only
+OpenAI and Anthropic. The model sees `<PHONE_1>`; the agent's state keeps the real values, and the
+model's reply, its tool-call arguments and structured output are restored before your tools run, so
+`send_sms` gets the real number. Needs LangChain 1.0 or newer.
+
+### LiteLLM
+
+```bash
+pip install "redactllm[litellm]"
+```
+
+**SDK:** use redactllm's `completion` / `acompletion` in place of LiteLLM's. Same arguments, any
+provider, streaming included:
+
+```python
+from redactllm.integrations import litellm as rl
+
+resp = rl.completion(model="bedrock/anthropic.claude-sonnet-5-5", messages=[...])
+async_resp = await rl.acompletion(model="gemini/gemini-3-pro", messages=[...], stream=True)
+```
+
+**Proxy:** add the guardrail to your LiteLLM Proxy `config.yaml` (redactllm must be installed where
+the proxy runs). Every `/chat/completions` request is masked before it reaches the provider and the
+response is restored, streamed or not:
+
+```yaml
+guardrails:
+  - guardrail_name: redactllm
+    litellm_params:
+      guardrail: redactllm.integrations.litellm.RedactLLMGuardrail
+      mode: [pre_call, post_call]   # both: pre_call masks, post_call restores
+      default_on: true
+```
+
+Each proxy request gets its own placeholder numbering, so one caller's values can never be
+restored into another caller's response.
+
+All integrations follow the same settings as the rest of redactllm: policies, custom patterns,
+`mode`, `on_error` (a blocked request raises `redactllm.RedactionError`), audit callbacks, and the
+off switches.
+
 ### Plain text
 
 ```python
@@ -176,15 +230,21 @@ HTTP layer rather than patching SDK methods, it keeps working when the SDKs chan
   `context(known=...)` and `add_terms()`. Optional local name and address detection is on the roadmap.
 - **The google-genai SDK** isn't hooked by `install()` yet. The Gemini request format is supported
   when you call the REST API through an httpx client wrapped with `wrap()`/`http_client()`.
-- **LiteLLM's own Anthropic/Gemini handlers** don't use the official SDKs, so `install()` doesn't
-  see them yet. LiteLLM calls to OpenAI-compatible providers go through the OpenAI SDK and are covered.
+- **LiteLLM:** `install()` only sees LiteLLM calls that go through the OpenAI SDK. For every other
+  provider use `redactllm.integrations.litellm.completion()` or the Proxy guardrail. The guardrail
+  covers `/chat/completions`; other Proxy endpoints (`/v1/messages`, `/responses`, embeddings)
+  pass through unchanged for now.
+- **LangChain streaming:** with `RedactionMiddleware`, tokens streamed while the model is still
+  answering (`stream_mode="messages"`) show placeholders. The final messages in the agent's state
+  are restored.
 - Detection is rule-based: it catches the formats listed above, not every possible personal detail.
   Test with `mode="detect"` on your real traffic before relying on it for compliance.
 
 ## Roadmap
 
 - Rule-based name and address cues (honorifics, "my name is…", Indian address structure)
-- google-genai and LiteLLM integrations
+- google-genai integration
+- LiteLLM Proxy: `/v1/messages` and `/responses` endpoints
 - Optional local NER taggers (`redactllm[ner]`), never LLMs and never remote calls
 - Health and finance presets (ABHA numbers, clinical field labels, date shifting)
 
