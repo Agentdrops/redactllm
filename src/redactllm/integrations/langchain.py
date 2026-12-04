@@ -17,6 +17,7 @@ Needs ``langchain>=1.0`` (``pip install "redactllm[langchain]"``).
 
 from __future__ import annotations
 
+import logging
 from typing import Any, Awaitable, Callable, Optional
 
 try:
@@ -36,6 +37,8 @@ from ..core.redactor import Redactor
 from ..core.vault import Vault
 from ..http.payloads import RedactionCounter, redact_content, restore_json
 from ._common import guarded_redact
+
+logger = logging.getLogger("redactllm")
 
 __all__ = ["RedactionMiddleware"]
 
@@ -118,7 +121,11 @@ def _restore_structured(value: Any, vault: Vault) -> Any:
     if callable(dump):  # pydantic model
         try:
             return type(value).model_validate(restore_json(dump(), vault))
-        except Exception:
+        except Exception:  # noqa: BLE001 - a model that won't re-validate keeps its placeholders
+            logger.warning(
+                "redactllm: could not restore structured output of type %s; it keeps placeholders",
+                type(value).__name__,
+            )
             return value
     return value
 

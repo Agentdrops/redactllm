@@ -8,13 +8,13 @@ import redactllm
 
 pytest.importorskip("langchain.agents.middleware")
 
-from langchain.agents import create_agent  # noqa: E402
-from langchain_core.language_models.chat_models import BaseChatModel  # noqa: E402
-from langchain_core.messages import AIMessage, HumanMessage  # noqa: E402
-from langchain_core.outputs import ChatGeneration, ChatResult  # noqa: E402
-from langchain_core.tools import tool  # noqa: E402
+from langchain.agents import create_agent
+from langchain_core.language_models.chat_models import BaseChatModel
+from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.outputs import ChatGeneration, ChatResult
+from langchain_core.tools import tool
 
-from redactllm.integrations.langchain import RedactionMiddleware  # noqa: E402
+from redactllm.integrations.langchain import RedactionMiddleware
 
 PHONE = "98450 12345"
 MSG = f"I'm Ravi, call me on {PHONE} or mail ravi@example.com"

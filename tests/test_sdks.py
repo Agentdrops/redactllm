@@ -25,7 +25,7 @@ class Fake:
         self.seen = []
 
     def __call__(self, request):
-        httpx2 = importlib.import_module(type(request).__module__.split(".")[0])  # noqa: F841 - match the caller
+        httpx2 = importlib.import_module(type(request).__module__.split(".")[0])
         body = json.loads(request.content)
         self.seen.append(body)
         path = request.url.path

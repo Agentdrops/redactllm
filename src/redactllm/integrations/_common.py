@@ -134,7 +134,7 @@ def _delta_tool_call(index: int, arguments: str) -> Any:
         from litellm.types.utils import ChatCompletionDeltaToolCall, Function
 
         return ChatCompletionDeltaToolCall(index=index, function=Function(arguments=arguments, name=None))
-    except Exception:  # pragma: no cover - only without litellm
+    except Exception:  # noqa: BLE001  # pragma: no cover - only without litellm
         from types import SimpleNamespace
 
         return SimpleNamespace(index=index, id=None, type="function", function=SimpleNamespace(arguments=arguments))

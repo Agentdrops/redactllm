@@ -249,4 +249,3 @@ class RedactionPlugin(BasePlugin):
 
     async def after_run_callback(self, *, invocation_context: Any) -> None:
         self._calls.drop_invocation(getattr(invocation_context, "invocation_id", None))
-        return None

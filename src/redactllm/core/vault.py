@@ -56,13 +56,7 @@ def canonical(label: str, value: str) -> str:
     v = normalize(value)
     d = digits_only(v)
     if d and len(d) >= 0.7 * len(re.sub(r"\W", "", v) or "x"):
-        if (
-            label == "PHONE"
-            and len(d) > 10
-            and (d.startswith("91") or d.startswith("0"))
-            and d[-10] in "6789"
-            and len(d) <= 12
-        ):
+        if label == "PHONE" and len(d) > 10 and d.startswith(("91", "0")) and d[-10] in "6789" and len(d) <= 12:
             d = d[-10:]  # +91 98450 12345 == 098450 12345 == 98450-12345
         return f"{label}:{d}"
     return f"{label}:{' '.join(v.split()).casefold()}"
@@ -141,7 +135,7 @@ class Vault:
             for _ in range(_FAKE_TRIES):
                 try:
                     candidate = faker(value, self._rng)
-                except Exception:
+                except Exception:  # noqa: BLE001 - a broken faker falls back to a placeholder
                     return None
                 if not isinstance(candidate, str) or not candidate.strip():
                     return None

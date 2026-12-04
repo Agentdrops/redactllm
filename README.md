@@ -1,6 +1,20 @@
+<div align="center">
+
+<img src="https://raw.githubusercontent.com/Agentdrops/redactllm/main/docs/assets/logo.png" alt="redactllm logo: a padlock with an eye" width="128" height="128">
+
 # redactllm
 
 **Keep personal data out of LLM APIs, and put it back in the answer.**
+
+[![CI](https://github.com/Agentdrops/redactllm/actions/workflows/ci.yml/badge.svg)](https://github.com/Agentdrops/redactllm/actions/workflows/ci.yml)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](https://github.com/Agentdrops/redactllm/blob/main/pyproject.toml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](https://github.com/Agentdrops/redactllm/blob/main/LICENSE)
+[![Dependencies: 0](https://img.shields.io/badge/dependencies-0-brightgreen)](https://github.com/Agentdrops/redactllm/blob/main/pyproject.toml)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+
+[Install](#install) · [Quick start](#quick-start) · [Integrations](#integrations) · [What it detects](#what-it-detects) · [Examples](#examples) · [Contributing](#contributing)
+
+</div>
 
 Your users type phone numbers, emails, Aadhaar and PAN numbers, card numbers and API keys into
 your AI app, and all of it goes straight to OpenAI, Anthropic or Google. redactllm masks it before
@@ -13,6 +27,8 @@ To the API: "I'm Ravi, Aadhaar <AADHAAR_1>, call <PHONE_1>"
 Model:      "Thanks! We'll call <PHONE_1> today."
 Your app:   "Thanks! We'll call 98450 12345 today."
 ```
+
+## Why redactllm
 
 - **One line:** `redactllm.install()`. Your client code doesn't change.
 - **Works with streaming:** placeholders split across stream chunks are put back correctly.
@@ -27,11 +43,33 @@ Your app:   "Thanks! We'll call 98450 12345 today."
 - **Zero dependencies.** Uses the `httpx`/`httpx2` your SDK already has, and works with current
   SDKs (`httpx2`) and older ones (`httpx`). Python 3.10+. Apache-2.0.
 
+## Contents
+
+- [Install](#install)
+- [Quick start](#quick-start)
+- [Integrations](#integrations): [LangChain](#langchain-agents), [LiteLLM](#litellm), [Google ADK](#google-adk)
+- [Plain text](#plain-text) and [partial restore](#restore-with-part-of-each-value-hidden)
+- [What it detects](#what-it-detects)
+- [Policies](#policies) and [fake values](#realistic-fake-values-instead-of-tags)
+- [Production safety](#production-safety)
+- [How it works](#how-it-works)
+- [Examples](#examples)
+- [Limits](#limits-v01) and [roadmap](#roadmap)
+- [Contributing](#contributing), [security](#security) and [license](#license)
+
 ## Install
 
 ```bash
 pip install redactllm
 ```
+
+Optional extras add framework integrations:
+
+| Extra | For |
+|---|---|
+| `redactllm[langchain]` | LangChain 1.0+ agents (`RedactionMiddleware`) |
+| `redactllm[litellm]` | LiteLLM SDK and Proxy (`completion`, `RedactLLMGuardrail`) |
+| `redactllm[google-adk]` | Google ADK 1.14+ agents (`RedactionPlugin`) |
 
 ## Quick start
 
@@ -57,6 +95,11 @@ aclient = AsyncAnthropic(http_client=redactllm.async_http_client())
 `install()` covers `OpenAI`, `AsyncOpenAI`, `AzureOpenAI`, `Anthropic` and `AsyncAnthropic`,
 including clients created inside frameworks that use these SDKs. Clients created *before*
 `install()` aren't affected; use `wrap()` for those.
+
+## Integrations
+
+For agent frameworks, add redactllm where the framework calls the model. Tools still get the real
+values.
 
 ### LangChain agents
 
@@ -127,14 +170,14 @@ agent = Agent(name="support", model="gemini-3-pro", tools=[send_sms])
 app = App(name="support", root_agent=agent, plugins=[RedactionPlugin()])
 ```
 
-Or pass it to a runner: `Runner(..., plugins=[RedactionPlugin()])`. One plugin covers every agent in the
+Then run it with `Runner(app=app, session_service=...)`. One plugin covers every agent in the
 app and every model ADK calls, Gemini or others through `LiteLlm`. The model sees `<PHONE_1>`; session
 history keeps the real values. The model's reply and its function-call arguments are restored before
 ADK records them, so `send_sms` gets the real number. Streamed (SSE) replies are restored chunk by chunk.
 Each model call gets its own placeholder numbering, so on a server shared by many users one user's values
 can never be restored into another user's reply. Needs google-adk 1.14 or newer.
 
-### Plain text
+## Plain text
 
 ```python
 r = redactllm.redact("call 98450 12345, mail ravi@example.com")
@@ -147,7 +190,7 @@ redactllm.restore("We'll call <PHONE_1>")  # "We'll call 98450 12345"
 echo "call 98450 12345" | redactllm          # try it from the terminal
 ```
 
-### Restore with part of each value hidden
+## Restore with part of each value hidden
 
 Showing the answer to someone who shouldn't see the full number (a support agent, a log, a screen
 share)? `restore_partial()` puts values back with most characters starred, chosen per label:
@@ -326,6 +369,23 @@ It reads each outgoing request, rewrites only the text fields for that API forma
 placeholders in the JSON response or in each server-sent event of a stream. Because it works at the
 HTTP layer rather than patching SDK methods, it keeps working when the SDKs change.
 
+## Examples
+
+Runnable scripts are in [`examples/`](https://github.com/Agentdrops/redactllm/tree/main/examples). The ones marked "no key" run offline.
+
+| Script | Shows |
+|---|---|
+| [`01_redact_text.py`](https://github.com/Agentdrops/redactllm/blob/main/examples/01_redact_text.py) | Redact and restore plain text (no key) |
+| [`02_openai_install.py`](https://github.com/Agentdrops/redactllm/blob/main/examples/02_openai_install.py) | `install()` with OpenAI, streaming included |
+| [`03_anthropic_wrap.py`](https://github.com/Agentdrops/redactllm/blob/main/examples/03_anthropic_wrap.py) | `wrap()` one Anthropic client |
+| [`04_custom_and_known.py`](https://github.com/Agentdrops/redactllm/blob/main/examples/04_custom_and_known.py) | Custom patterns, known values, policies, dry run (no key) |
+| [`05_langchain_agent.py`](https://github.com/Agentdrops/redactllm/blob/main/examples/05_langchain_agent.py) | LangChain agent with `RedactionMiddleware` |
+| [`06_litellm.py`](https://github.com/Agentdrops/redactllm/blob/main/examples/06_litellm.py) | LiteLLM with any provider |
+| [`07_google_adk.py`](https://github.com/Agentdrops/redactllm/blob/main/examples/07_google_adk.py) | Google ADK agent with `RedactionPlugin` |
+| [`09_restore_partial.py`](https://github.com/Agentdrops/redactllm/blob/main/examples/09_restore_partial.py) | Partial restore, per label (no key) |
+| [`10_openai_restore_partial.py`](https://github.com/Agentdrops/redactllm/blob/main/examples/10_openai_restore_partial.py) | Partial restore of an OpenAI answer |
+| [`12_fake_values.py`](https://github.com/Agentdrops/redactllm/blob/main/examples/12_fake_values.py) | Realistic fake values instead of tags (no key) |
+
 ## Limits (v0.1)
 
 - **Names and addresses** aren't detected automatically yet (no models, by design). Cover them with
@@ -347,12 +407,26 @@ HTTP layer rather than patching SDK methods, it keeps working when the SDKs chan
 
 ## Roadmap
 
-- Rule-based name and address cues (honorifics, "my name is…", Indian address structure)
 - google-genai integration
 - LiteLLM Proxy: `/v1/messages` and `/responses` endpoints
 - Optional local NER taggers (`redactllm[ner]`), never LLMs and never remote calls
 - Health and finance presets (ABHA numbers, clinical field labels, date shifting)
 
+## Contributing
+
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](https://github.com/Agentdrops/redactllm/blob/main/CONTRIBUTING.md) first: detection stays
+rule-based with no remote calls, and tests use synthetic data only. Release notes are in
+[CHANGELOG.md](https://github.com/Agentdrops/redactllm/blob/main/CHANGELOG.md).
+
+## Security
+
+A missed detection or a leak is a security issue. Report it privately as described in
+[SECURITY.md](https://github.com/Agentdrops/redactllm/blob/main/SECURITY.md), not in a public issue.
+
 ## License
 
-[Apache-2.0](LICENSE). Free for personal and commercial use.
+[Apache-2.0](https://github.com/Agentdrops/redactllm/blob/main/LICENSE). Free for personal and commercial use.
+
+## Acknowledgements
+
+Logo: [Privacy](https://icons8.com/icon/UKIDdZvg0h3g/privacy) icon by [Icons8](https://icons8.com).
