@@ -8,16 +8,17 @@ import hashlib
 import re
 import threading
 from dataclasses import dataclass, field
-from typing import Callable, Dict, Iterable, Iterator, List, Mapping, Optional, Sequence
+from typing import Callable, Dict, Iterable, Iterator, List, Mapping, Optional, Sequence, Tuple
 
 from ..detection.base import Detector, LiteralDetector, PatternDetector, Span
 from ..detection.builtin import builtin_detectors
 from ..exceptions import ConfigError
+from ..fakes import Faker, faker_for
 from ..reveal import resolve
 from .normalize import normalize
 from .vault import Vault
 
-ACTIONS = ("mask", "hash", "drop", "allow")
+ACTIONS = ("mask", "fake", "hash", "drop", "allow")
 _LABEL_RE = re.compile(r"^[A-Z][A-Z0-9_]*$")
 
 
@@ -76,6 +77,7 @@ class Redactor:
         vault: Optional[Vault] = None,
         min_score: float = 0.0,
         hash_salt: str = "",
+        fake: bool = False,
     ):
         self.vault = vault if vault is not None else Vault()
         self._detectors: List[Detector] = list(detectors) if detectors is not None else builtin_detectors()
@@ -84,6 +86,8 @@ class Redactor:
         self.default_action = self._check_action(default_action)
         self.min_score = min_score
         self.hash_salt = hash_salt
+        self.fake = bool(fake)
+        self._fakers: Dict[str, Faker] = {}
         self._lock = threading.Lock()
         if policy:
             self.set_policy(policy)
@@ -96,14 +100,30 @@ class Redactor:
             raise ConfigError(f"unknown action {action!r}; choose one of {ACTIONS}")
         return action
 
-    def set_policy(self, policy: Mapping[str, str]) -> None:
-        """Per-label action: ``{"EMAIL": "hash", "IP_ADDRESS": "allow"}``. Unlisted labels use
-        ``default_action`` (``"mask"``)."""
-        for label, action in policy.items():
+    def set_policy(self, policy: Optional[Mapping[str, str]] = None, *, fake: Optional[bool] = None) -> None:
+        """Per-label action: ``{"EMAIL": "hash", "PHONE": "fake", "IP_ADDRESS": "allow"}``. Unlisted
+        labels use ``default_action`` (``"mask"``).
+
+        ``fake=True`` sends a realistic fake value instead of a placeholder for every masked label
+        that has a faker (``fake=False``, the default, turns that off again). Labels set to another
+        action keep it."""
+        for label, action in (policy or {}).items():
             self._policy[_check_label(label)] = self._check_action(action)
+        if fake is not None:
+            self.fake = bool(fake)
+
+    def set_faker(self, label: str, faker: Faker) -> None:
+        """Teach the ``fake`` policy a label: ``faker(value, rng) -> str`` makes one fake value
+        (``rng`` is a :class:`random.Random`). Overrides the built-in faker for that label."""
+        if not callable(faker):
+            raise ConfigError(f"faker for {label} must be a function (value, rng) -> str")
+        self._fakers[_check_label(label)] = faker
 
     def action_for(self, label: str) -> str:
-        return self._policy.get(label, self.default_action)
+        action = self._policy.get(label, self.default_action)
+        if action == "mask" and self.fake and faker_for(label, self._fakers) is not None:
+            return "fake"
+        return action
 
     def add_detector(self, detector: Detector) -> None:
         with self._lock:
@@ -188,7 +208,17 @@ class Redactor:
 
     # ------------------------------------------------------------------ redact / restore
 
-    def _replacement(self, label: str, value: str, action: str, vault: Vault) -> str:
+    def _replacement(self, label: str, value: str, action: str, vault: Vault, text: str = "") -> Tuple[str, str]:
+        """The text to send in place of ``value``, and the action actually taken."""
+        if action == "fake":
+            faker = faker_for(label, self._fakers)
+            fake = vault.fake(label, value, faker, avoid=text, aliases=label == "PERSON") if faker else None
+            if fake is not None:
+                return fake, "fake"
+            action = "mask"  # no faker for this label, or no usable fake: use a placeholder
+        return self._plain_replacement(label, value, action, vault), action
+
+    def _plain_replacement(self, label: str, value: str, action: str, vault: Vault) -> str:
         if action == "mask":
             return vault.placeholder(label, value)
         if action == "hash":
@@ -203,7 +233,7 @@ class Redactor:
         return v if v is not None else self.vault
 
     def redact(self, text: str, *, vault: Optional[Vault] = None) -> RedactResult:
-        """Replace personal data in ``text``. Masked values can be restored with :meth:`restore`."""
+        """Replace personal data in ``text``. Masked and faked values can be restored with :meth:`restore`."""
         if not isinstance(text, str) or not text:
             return RedactResult(text if isinstance(text, str) else "")
         vault = vault if vault is not None else self.current_vault()
@@ -213,8 +243,7 @@ class Redactor:
         out, entities, pos = [], [], 0
         for s in spans:
             value = text[s.start : s.end]
-            action = self.action_for(s.label)
-            repl = self._replacement(s.label, value, action, vault)
+            repl, action = self._replacement(s.label, value, self.action_for(s.label), vault, text)
             out.append(text[pos : s.start])
             out.append(repl)
             pos = s.end
