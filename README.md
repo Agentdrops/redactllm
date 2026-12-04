@@ -191,7 +191,20 @@ redactllm.configure(mode="detect")  # 1. dry run: logs what it WOULD redact, cha
 redactllm.configure(mode="redact")  # 2. enforce (the default)
 ```
 
-**Turn it off instantly**, with no code change: `REDACTLLM_MODE=off`.
+**Turn it off completely**, with no code change, by adding one line to your `.env` file
+(or setting it as an environment variable):
+
+```dotenv
+REDACTLLM_ENABLED=false
+```
+
+When it is off, `install()` and `wrap()` patch nothing, the LangChain and LiteLLM integrations pass requests
+through unchanged, and `redact()` returns the text as it is. Remove the line, or set it to `true`, to turn
+protection back on. redactllm reads the first `.env` it finds in the current folder or a folder above it,
+once, at the first call; restart your app after you change the file. A real environment variable wins over
+`.env`. Values other than `true`/`false` (`1`/`0`, `yes`/`no`, `on`/`off`) are ignored with a warning, and
+protection stays on. `REDACTLLM_MODE=off` (or `detect`) also works, in the environment or in `.env`, and only
+stops requests from being rewritten.
 
 **Decide what happens on failure:**
 

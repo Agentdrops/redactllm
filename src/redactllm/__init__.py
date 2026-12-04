@@ -31,6 +31,7 @@ from .engine import (
     context,
     default_redactor,
     effective_mode,
+    enabled,
     get_config,
     on_redact,
     reset,
@@ -42,7 +43,10 @@ from .vault import StreamRestorer, Vault
 
 
 def redact(text: str, *, vault: Optional[Vault] = None) -> RedactResult:
-    """Redact personal data in ``text`` using the default redactor."""
+    """Redact personal data in ``text`` using the default redactor.
+    Returns ``text`` unchanged when ``REDACTLLM_ENABLED=false``."""
+    if not enabled():
+        return RedactResult(text if isinstance(text, str) else "")
     return default_redactor().redact(text, vault=vault)
 
 
@@ -52,7 +56,9 @@ def restore(text: str, *, vault: Optional[Vault] = None) -> str:
 
 
 def detect(text: str) -> list:
-    """Return detected spans without changing anything."""
+    """Return detected spans without changing anything (none when ``REDACTLLM_ENABLED=false``)."""
+    if not enabled():
+        return []
     return default_redactor().detect(text)
 
 
@@ -96,6 +102,7 @@ __all__ = [
     "configure",
     "get_config",
     "effective_mode",
+    "enabled",
     "set_policy",
     "add_pattern",
     "add_terms",
