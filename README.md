@@ -25,7 +25,7 @@ Your app:   "Thanks! We'll call 98450 12345 today."
 - **Safe to adopt in production:** dry-run mode, an explicit failure policy, an environment-variable
   off switch, and an audit log that records counts, never values.
 - **Zero dependencies.** Uses the `httpx`/`httpx2` your SDK already has, and works with current
-  SDKs (`httpx2`) and older ones (`httpx`). Python 3.9+. Apache-2.0.
+  SDKs (`httpx2`) and older ones (`httpx`). Python 3.10+. Apache-2.0.
 
 ## Install
 
