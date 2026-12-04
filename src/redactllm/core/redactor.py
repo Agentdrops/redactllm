@@ -252,9 +252,9 @@ class Redactor:
 
     def redact(self, text: str, *, vault: Optional[Vault] = None) -> RedactResult:
         """Replace personal data in ``text``. Masked and faked values can be restored with :meth:`restore`."""
-        if not isinstance(text, str) or not text:
-            return RedactResult(text if isinstance(text, str) else "")
         vault = vault if vault is not None else self.current_vault()
+        if not isinstance(text, str) or not text:
+            return RedactResult(text if isinstance(text, str) else "", vault=vault)
         spans = self.detect(text)
         if not spans:
             return RedactResult(text, vault=vault)
@@ -284,9 +284,20 @@ class Redactor:
         return (vault if vault is not None else self.current_vault()).restore(text, resolve(rules, char))
 
 
+def in_session() -> bool:
+    """True inside :func:`session`."""
+    return _session_vault.get() is not None
+
+
 @contextlib.contextmanager
 def session(vault: Optional[Vault] = None) -> Iterator[Vault]:
-    """Use a separate vault (placeholder numbering) for one conversation or request scope."""
+    """Share one vault across several requests, for one conversation or user.
+
+    Integrations already use a fresh vault for every request, which is right for chat APIs that
+    resend the whole conversation each time. Use a session when the provider keeps the conversation
+    for you (OpenAI ``previous_response_id`` or ``conversation``, Assistants threads), so a
+    placeholder from an earlier request can still be restored. Give each user or conversation its
+    own session; never share one between users."""
     vault = vault if vault is not None else Vault()
     token = _session_vault.set(vault)
     try:

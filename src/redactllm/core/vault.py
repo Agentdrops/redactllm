@@ -1,8 +1,12 @@
 """Placeholder vault, restore, and streaming restore.
 
-The vault maps placeholders such as ``<PHONE_1>``, and fake values such as ``Arjun Mehta`` (the
-``fake`` policy), to the original values. It lives in memory, in your process, and is never sent
-anywhere.
+The vault maps placeholders such as ``<PHONE_1·k3f9>``, and fake values such as ``Arjun Mehta``
+(the ``fake`` policy), to the original values. It lives in memory, in your process, and is never
+sent anywhere.
+
+Every vault has its own random tag (``k3f9``) that is part of each placeholder it issues, and it
+restores only placeholders carrying that tag. A placeholder typed by someone else, or issued by
+another vault (another user's request), is left as it is.
 """
 
 from __future__ import annotations
@@ -10,6 +14,7 @@ from __future__ import annotations
 import json
 import random
 import re
+import secrets
 import threading
 from collections import OrderedDict
 from typing import Callable, Dict, List, Optional, Tuple
@@ -19,8 +24,17 @@ from .normalize import digits_only, normalize
 # render(label, original) -> text to show; used for partial restore ("******2345")
 Render = Callable[[str, str], str]
 
-# Tolerates small changes a model may make: "<PHONE_1>", "<phone_1>", "<PHONE 1>", "< PHONE_1 >".
-PLACEHOLDER_RE = re.compile(r"<\s*([A-Za-z][A-Za-z0-9_]*?)[_ ](\d+)\s*>")
+# Tolerates small changes a model may make to "<PHONE_1·k3f9>": case, spaces, and another
+# separator before the tag ("<phone_1.k3f9>", "<PHONE 1-k3f9>", "< PHONE_1 · k3f9 >").
+PLACEHOLDER_RE = re.compile(r"<\s*([A-Za-z][A-Za-z0-9_]*?)[_ ](\d+)(?:\s*[·•.\-_:#\s]\s*([A-Za-z0-9]{4,12}))?\s*>")
+TAG_SEP = "·"
+_TAG_CHARS = "abcdefghjkmnpqrstuvwxyz23456789"  # no 0/o, 1/l/i: easy for a model to copy exactly
+
+
+def new_tag(n: int = 4) -> str:
+    return "".join(secrets.choice(_TAG_CHARS) for _ in range(n))
+
+
 _MAX_PLACEHOLDER = 48  # longest partial placeholder we hold back while streaming
 _FAKE_TRIES = 25
 
@@ -63,10 +77,17 @@ def canonical(label: str, value: str) -> str:
 
 
 class Vault:
-    """Thread-safe placeholder store with a size cap (oldest entries are evicted first)."""
+    """Thread-safe placeholder store with a size cap (oldest entries are evicted first).
 
-    def __init__(self, max_entries: int = 50_000):
+    ``tag``: the random tag in every placeholder this vault issues (a new one by default). Pass
+    ``tag=""`` for untagged ``<PHONE_1>`` placeholders, which anyone can type and so restore.
+    """
+
+    def __init__(self, max_entries: int = 50_000, tag: Optional[str] = None):
         self.max_entries = max_entries
+        self.tag = new_tag() if tag is None else tag.lower()
+        if self.tag and not re.fullmatch(r"[a-z0-9]{4,12}", self.tag):
+            raise ValueError("a vault tag is 4 to 12 letters or digits")
         self._by_key: Dict[str, str] = {}
         self._key_of: Dict[str, str] = {}
         self._values: OrderedDict[str, str] = OrderedDict()
@@ -93,7 +114,7 @@ class Vault:
                 return ph
             n = self._counters.get(label, 0) + 1
             self._counters[label] = n
-            ph = f"<{label}_{n}>"
+            ph = f"<{label}_{n}{TAG_SEP}{self.tag}>" if self.tag else f"<{label}_{n}>"
             self._by_key[key] = ph
             self._key_of[ph] = key
             self._values[ph] = value
@@ -102,8 +123,12 @@ class Vault:
                 self._by_key.pop(self._key_of.pop(old_ph, ""), None)
             return ph
 
-    def lookup(self, label: str, number: str) -> Optional[str]:
-        return self._values.get(f"<{label.upper()}_{int(number)}>")
+    def lookup(self, label: str, number: str, tag: Optional[str] = None) -> Optional[str]:
+        """The original value behind a placeholder, or ``None``. The tag must be this vault's."""
+        if (tag or "").lower() != self.tag:
+            return None
+        ph = f"<{label.upper()}_{int(number)}{TAG_SEP}{self.tag}>" if self.tag else f"<{label.upper()}_{int(number)}>"
+        return self._values.get(ph)
 
     # ------------------------------------------------------------------ fake values
 
@@ -211,7 +236,7 @@ class Vault:
                 return None
             label, original = hit
         else:
-            label, original = m.group(1).upper(), self.lookup(m.group(1), m.group(2))
+            label, original = m.group(1).upper(), self.lookup(m.group(1), m.group(2), m.group(3))
         if original is None or render is None:
             return original
         return render(label, original)
@@ -272,7 +297,7 @@ class Vault:
                 return cut
 
 
-_PARTIAL_RE = re.compile(r"<\s*[A-Za-z0-9_ ]*$")
+_PARTIAL_RE = re.compile(r"<\s*[A-Za-z0-9_ ·•.\-:#]*$")
 
 
 class StreamRestorer:
@@ -308,6 +333,7 @@ class StreamRestorer:
 
 
 def split_key(placeholder: str) -> Tuple[str, int]:
+    """``"<PHONE_1·k3f9>"`` -> ``("PHONE", 1)``."""
     m = PLACEHOLDER_RE.fullmatch(placeholder)
     if not m:
         raise ValueError(f"not a placeholder: {placeholder!r}")

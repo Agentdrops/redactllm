@@ -16,24 +16,25 @@ text = (
 # Names and addresses have no fixed format: pass the ones your app knows (from the user record).
 known = {"PERSON": ["Ravi Kumar"], "ADDRESS": ["Flat 302, Sai Residency, Pune 411001"]}
 with redactllm.context(known=known):
-    masked = redactllm.redact(text).text
-print("to the model:   ", masked)
+    result = redactllm.redact(text)
+print("to the model:   ", result.text)
 
-# Pretend this came back from the model; it repeats placeholders, never real values.
+# Pretend this came back from the model; it repeats placeholders (with their random tag), never real values.
+ph = {e.label: e.replacement for e in result.entities}  # e.g. {"PHONE": "<PHONE_1·k3f9>", ...}
 reply = (
-    "Thanks <PERSON_1>! We'll call <PHONE_1> and email <EMAIL_1>. The order for card <CREDIT_CARD_1> "
-    "(PAN <PAN_1>, Aadhaar <AADHAAR_1>) ships to <ADDRESS_1>."
+    f"Thanks {ph['PERSON']}! We'll call {ph['PHONE']} and email {ph['EMAIL']}. The order for card "
+    f"{ph['CREDIT_CARD']} (PAN {ph['PAN']}, Aadhaar {ph['AADHAAR']}) ships to {ph['ADDRESS']}."
 )
 
-print("full restore:   ", redactllm.restore(reply))
+print("full restore:   ", result.restore(reply))  # only values masked in this result
 # Defaults: phone/Aadhaar/card/PAN keep the last 4, email keeps the first letter and the domain,
 # names and addresses come back in full.
-print("partial restore:", redactllm.restore_partial(reply))
+print("partial restore:", result.restore_partial(reply))
 
 # Your own rules, per label: an int keeps that many last characters; "show", "hide" or any function.
 print(
     "custom rules:   ",
-    redactllm.restore_partial(
+    result.restore_partial(
         reply,
         rules={
             "PHONE": 2,
@@ -47,11 +48,12 @@ print(
 
 # Your own labels come back in full unless you give them a rule.
 redactllm.add_pattern("EMPLOYEE_ID", r"\bEMP-\d{6}\b")
-note = redactllm.redact("Escalated by EMP-004211").text
-print("own label:      ", redactllm.restore_partial(note, rules={"EMPLOYEE_ID": keep_first(3)}))
+note = redactllm.redact("Escalated by EMP-004211")
+print("own label:      ", note.restore_partial(note.text, rules={"EMPLOYEE_ID": keep_first(3)}))
 
 # Streaming: placeholders split across chunks are handled too.
 render = redactllm.reveal.resolve()  # the default rules as a render function
-stream = redactllm.StreamRestorer(redactllm.default_redactor().current_vault(), render=render)
-chunks = ["We'll call <PHO", "NE_1> at 5 pm, ", "<PERSON_1>."]
+stream = redactllm.StreamRestorer(result.vault, render=render)
+streamed = f"We'll call {ph['PHONE']} at 5 pm, {ph['PERSON']}."
+chunks = [streamed[:15], streamed[15:30], streamed[30:]]  # a placeholder split across chunks
 print("streamed:       ", "".join(stream.feed(c) for c in chunks) + stream.flush())
