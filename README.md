@@ -1,1 +1,193 @@
 # redactllm
+
+**Keep personal data out of LLM APIs, and put it back in the answer.**
+
+Your users type phone numbers, emails, Aadhaar and PAN numbers, card numbers and API keys into
+your AI app, and all of it goes straight to OpenAI, Anthropic or Google. redactllm masks it before
+the request leaves your server and restores it in the response, so your app works exactly as before
+and the provider never sees the real values.
+
+```
+Your app:   "I'm Ravi, Aadhaar 2345 6789 0124, call 98450 12345"
+To the API: "I'm Ravi, Aadhaar <AADHAAR_1>, call <PHONE_1>"
+Model:      "Thanks! We'll call <PHONE_1> today."
+Your app:   "Thanks! We'll call 98450 12345 today."
+```
+
+- **One line:** `redactllm.install()`. Your client code doesn't change.
+- **Works with streaming:** placeholders split across stream chunks are put back correctly.
+- **OpenAI, Anthropic and Gemini formats:** Chat Completions, Responses API, Messages API,
+  `generateContent`. Covers sync and async calls, tool-call arguments and tool results.
+- **India first:** Aadhaar (Verhoeff checksum), PAN, GSTIN (checksum), IFSC, UPI IDs, Indian phone
+  formats, passport and voter ID. Numbers written in Hindi and other Indic digits (२३४५…) are caught too.
+- **No LLMs, no models, no network calls:** detection is regex + checksums + context rules.
+  It's fast (well under a millisecond for a typical prompt), deterministic and easy to audit.
+- **Safe to adopt in production:** dry-run mode, an explicit failure policy, an environment-variable
+  off switch, and an audit log that records counts, never values.
+- **Zero dependencies.** Uses the `httpx`/`httpx2` your SDK already has, and works with current
+  SDKs (`httpx2`) and older ones (`httpx`). Python 3.9+. Apache-2.0.
+
+## Install
+
+```bash
+pip install redactllm
+```
+
+## Quick start
+
+```python
+import redactllm
+
+redactllm.install()  # protects every OpenAI / Anthropic client created afterwards
+
+from openai import OpenAI
+
+client = OpenAI()  # unchanged
+client.chat.completions.create(model="gpt-6-luna", messages=[{"role": "user", "content": user_text}])
+```
+
+Prefer to be explicit? Protect one client, or pass a protected HTTP client:
+
+```python
+client = redactllm.wrap(OpenAI())  # an existing client
+client = OpenAI(http_client=redactllm.http_client())  # full control
+aclient = AsyncAnthropic(http_client=redactllm.async_http_client())
+```
+
+`install()` covers `OpenAI`, `AsyncOpenAI`, `AzureOpenAI`, `Anthropic` and `AsyncAnthropic`,
+including clients created inside frameworks that use these SDKs. Clients created *before*
+`install()` aren't affected; use `wrap()` for those.
+
+### Plain text
+
+```python
+r = redactllm.redact("call 98450 12345, mail ravi@example.com")
+r.text  # 'call <PHONE_1>, mail <EMAIL_1>'
+r.counts  # {'PHONE': 1, 'EMAIL': 1}
+redactllm.restore("We'll call <PHONE_1>")  # "We'll call 98450 12345"
+```
+
+```bash
+echo "call 98450 12345" | redactllm          # try it from the terminal
+```
+
+## What it detects
+
+| Label | Examples | How it's validated |
+|---|---|---|
+| `EMAIL` | ravi.k@example.co.in | format |
+| `PHONE` | +91 98450 12345, 098450-12345, 984-501-2345, +44 20 7946 0958 | Indian mobile rules, international length |
+| `CREDIT_CARD` | 4111 1111 1111 1111 | Luhn checksum |
+| `IBAN` | GB82 WEST 1234 5698 7654 32 | mod-97 checksum |
+| `IP_ADDRESS` | 203.0.113.9, 2001:db8::1 | real IPv4/IPv6 (not localhost) |
+| `API_KEY` | OpenAI, Anthropic, AWS, GitHub, Slack, Google, Hugging Face keys | known prefixes |
+| `AADHAAR` | 2345 6789 0124 | 12 digits, first digit 2-9, **Verhoeff checksum** |
+| `PAN` | AAPFU0939F | structure + valid holder-type letter |
+| `GSTIN` | 27AAPFU0939F1ZV | state code + embedded PAN + **check character** |
+| `IFSC` | HDFC0001234 | structure |
+| `UPI_ID` | ravi@okhdfcbank, 9845012345@ybl | known UPI handles, or any handle near the word "UPI" |
+| `PASSPORT` | K1234567 | format + the word "passport" nearby |
+| `VOTER_ID` | ABC1234567 | format + "voter"/"EPIC" nearby |
+
+Checksums and context words matter: an order number that merely *looks* like an Aadhaar or a card
+fails the checksum and is left alone, so your prompts aren't over-redacted.
+
+### Add your own
+
+```python
+redactllm.add_pattern("EMPLOYEE_ID", r"\bEMP-\d{6}\b")  # your ID formats
+redactllm.add_terms("PROJECT", ["Project Falcon"])  # names, codenames, hostnames
+redactllm.allow_terms(["support@acme.com"])  # never redact these
+```
+
+### Values your app already knows
+
+If your app has the user's record, tell redactllm exactly what to hide. Names are covered without
+any model, in any spacing, case or digit script:
+
+```python
+with redactllm.context(known={"PERSON": [user.name], "PHONE": [user.phone]}):
+    client.chat.completions.create(...)
+```
+
+## Policies
+
+Every label is **masked** (reversible) by default. Change it per label:
+
+```python
+redactllm.set_policy(
+    {
+        "EMAIL": "hash",  # <EMAIL#1f3a9c2e>: stable, not reversible
+        "API_KEY": "drop",  # <API_KEY>: removed, not reversible
+        "IP_ADDRESS": "allow",  # sent as-is
+    }
+)
+```
+
+The same value always gets the same placeholder (`+91 98450 12345` and `98450-12345` are both
+`<PHONE_1>`), so the model can tell they're the same. Restore uses the first spelling it saw.
+Use `with redactllm.session():` to give one conversation its own numbering.
+
+## Production safety
+
+**Roll out in stages:**
+
+```python
+redactllm.configure(mode="detect")  # 1. dry run: logs what it WOULD redact, changes nothing
+redactllm.configure(mode="redact")  # 2. enforce (the default)
+```
+
+**Turn it off instantly**, with no code change: `REDACTLLM_MODE=off`.
+
+**Decide what happens on failure:**
+
+| `on_error=` | If redaction itself fails |
+|---|---|
+| `"block"` (default) | Nothing is sent. Your SDK raises its normal `BadRequestError` with a message starting "redactllm blocked this request". |
+| `"passthrough"` | The original request is sent and a warning is logged. |
+
+**Audit without leaking:** the `redactllm` logger and `on_redact` callbacks report counts, never values:
+
+```python
+@redactllm.on_redact
+def audit(event):
+    metrics.increment("pii.redacted", tags=event["counts"])  # {"PHONE": 1, "EMAIL": 1}
+```
+
+**Other guarantees:**
+- Only user text is rewritten: message content, system prompts, tool results and tool-call
+  arguments. Model names, roles, IDs, tool schemas and images are never touched.
+- Unknown endpoints (files, models, batches...) and non-JSON requests pass through unchanged.
+- The vault (placeholder ↔ original value) lives in your process memory with a size cap. Nothing is
+  written to disk or sent anywhere.
+- When streaming, at most a few characters (a possible partial placeholder) are held back, and
+  always released before the end of the text.
+
+## How it works
+
+redactllm wraps the transport of the `httpx`/`httpx2` client that the OpenAI and Anthropic SDKs use.
+It reads each outgoing request, rewrites only the text fields for that API format, and restores
+placeholders in the JSON response or in each server-sent event of a stream. Because it works at the
+HTTP layer rather than patching SDK methods, it keeps working when the SDKs change.
+
+## Limits (v0.1)
+
+- **Names and addresses** aren't detected automatically yet (no models, by design). Cover them with
+  `context(known=...)` and `add_terms()`. Optional local name and address detection is on the roadmap.
+- **The google-genai SDK** isn't hooked by `install()` yet. The Gemini request format is supported
+  when you call the REST API through an httpx client wrapped with `wrap()`/`http_client()`.
+- **LiteLLM's own Anthropic/Gemini handlers** don't use the official SDKs, so `install()` doesn't
+  see them yet. LiteLLM calls to OpenAI-compatible providers go through the OpenAI SDK and are covered.
+- Detection is rule-based: it catches the formats listed above, not every possible personal detail.
+  Test with `mode="detect"` on your real traffic before relying on it for compliance.
+
+## Roadmap
+
+- Rule-based name and address cues (honorifics, "my name is…", Indian address structure)
+- google-genai and LiteLLM integrations
+- Optional local NER taggers (`redactllm[ner]`), never LLMs and never remote calls
+- Health and finance presets (ABHA numbers, clinical field labels, date shifting)
+
+## License
+
+[Apache-2.0](LICENSE). Free for personal and commercial use.

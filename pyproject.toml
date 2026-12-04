@@ -1,0 +1,65 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "redactllm"
+dynamic = ["version"]
+description = "Keep personal data out of LLM APIs and put it back in the answer. Streaming-safe, one line, no models. India-first IDs (Aadhaar, PAN, GSTIN, UPI)."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.9"
+authors = [{ name = "Agentdrops" }]
+keywords = ["pii", "redaction", "privacy", "llm", "openai", "anthropic", "gemini", "dpdp", "aadhaar", "gdpr", "anonymization"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Security",
+  "Topic :: Software Development :: Libraries",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+  "Typing :: Typed",
+]
+# The core has zero dependencies. It works with whatever httpx / httpx2 your LLM SDK already uses.
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=7", "pytest-asyncio>=0.23", "ruff>=0.5", "httpx>=0.23", "openai>=1.0", "anthropic>=0.30"]
+
+[project.scripts]
+redactllm = "redactllm.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/Agentdrops/redactllm"
+Issues = "https://github.com/Agentdrops/redactllm/issues"
+Changelog = "https://github.com/Agentdrops/redactllm/blob/main/CHANGELOG.md"
+
+[tool.hatch.version]
+path = "src/redactllm/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/redactllm"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "examples", "README.md", "LICENSE", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+line-length = 120
+target-version = "py39"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["UP006", "UP007", "UP035", "UP045", "B008"]

@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 3 * * *"   # nightly: catch breakage from new OpenAI / Anthropic SDK releases
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.9", "3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: pip install -e ".[dev]"
+      - run: pip install --upgrade openai anthropic     # always test the latest SDKs
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: pytest -q
+      - name: CLI smoke test
+        run: echo "call 98450 12345" | redactllm
+
+  core-only:
+    # The core must work with no SDKs installed at all.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e . pytest
+      - run: python -c "import redactllm; print(redactllm.redact('call 98450 12345').text)"
+      - run: pytest -q tests/test_detectors.py tests/test_engine_vault.py tests/test_payloads.py tests/test_cli.py
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install build twine
+      - run: python -m build
+      - run: twine check dist/*

@@ -1,0 +1,30 @@
+name: Missed or wrong detection
+description: Something personal wasn't redacted, or something ordinary was.
+labels: ["detection"]
+body:
+  - type: markdown
+    attributes:
+      value: "**Use synthetic (made-up) data only. Never paste real personal data.** Leaks of real data: use the private security report instead (see SECURITY.md)."
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What happened?
+      options: ["Missed: should have been redacted", "Over-redacted: should have been left alone"]
+    validations:
+      required: true
+  - type: input
+    id: label
+    attributes:
+      label: Entity type
+      placeholder: PHONE, AADHAAR, UPI_ID...
+  - type: textarea
+    id: example
+    attributes:
+      label: Synthetic example text
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: redactllm version
