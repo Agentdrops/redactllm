@@ -11,7 +11,7 @@ license = "Apache-2.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
 authors = [{ name = "Agentdrops" }]
-keywords = ["pii", "redaction", "privacy", "llm", "openai", "anthropic", "gemini", "langchain", "litellm", "dpdp", "aadhaar", "gdpr", "anonymization"]
+keywords = ["pii", "redaction", "privacy", "llm", "openai", "anthropic", "gemini", "langchain", "litellm", "google-adk", "adk", "dpdp", "aadhaar", "gdpr", "anonymization"]
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Intended Audience :: Developers",
@@ -33,9 +33,10 @@ dependencies = []
 [project.optional-dependencies]
 langchain = ["langchain>=1.0"]
 litellm = ["litellm>=1.60"]
+google-adk = ["google-adk>=1.14"]
 dev = [
   "pytest>=7", "pytest-asyncio>=0.23", "ruff>=0.5", "httpx>=0.23", "openai>=1.0", "anthropic>=0.30",
-  "langchain>=1.0", "litellm>=1.60",
+  "langchain>=1.0", "litellm>=1.60", "google-adk>=1.14",
 ]
 
 [project.scripts]
