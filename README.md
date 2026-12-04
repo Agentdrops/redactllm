@@ -112,6 +112,28 @@ All integrations follow the same settings as the rest of redactllm: policies, cu
 `mode`, `on_error` (a blocked request raises `redactllm.RedactionError`), audit callbacks, and the
 off switches.
 
+### Google ADK
+
+```bash
+pip install "redactllm[google-adk]"
+```
+
+```python
+from google.adk.agents import Agent
+from google.adk.apps import App
+from redactllm.integrations.google_adk import RedactionPlugin
+
+agent = Agent(name="support", model="gemini-3-pro", tools=[send_sms])
+app = App(name="support", root_agent=agent, plugins=[RedactionPlugin()])
+```
+
+Or pass it to a runner: `Runner(..., plugins=[RedactionPlugin()])`. One plugin covers every agent in the
+app and every model ADK calls, Gemini or others through `LiteLlm`. The model sees `<PHONE_1>`; session
+history keeps the real values. The model's reply and its function-call arguments are restored before
+ADK records them, so `send_sms` gets the real number. Streamed (SSE) replies are restored chunk by chunk.
+Each model call gets its own placeholder numbering, so on a server shared by many users one user's values
+can never be restored into another user's reply. Needs google-adk 1.14 or newer.
+
 ### Plain text
 
 ```python
@@ -198,7 +220,7 @@ redactllm.configure(mode="redact")  # 2. enforce (the default)
 REDACTLLM_ENABLED=false
 ```
 
-When it is off, `install()` and `wrap()` patch nothing, the LangChain and LiteLLM integrations pass requests
+When it is off, `install()` and `wrap()` patch nothing, the LangChain, LiteLLM and Google ADK integrations pass requests
 through unchanged, and `redact()` returns the text as it is. Remove the line, or set it to `true`, to turn
 protection back on. redactllm reads the first `.env` it finds in the current folder or a folder above it,
 once, at the first call; restart your app after you change the file. A real environment variable wins over
@@ -250,6 +272,9 @@ HTTP layer rather than patching SDK methods, it keeps working when the SDKs chan
 - **LangChain streaming:** with `RedactionMiddleware`, tokens streamed while the model is still
   answering (`stream_mode="messages"`) show placeholders. The final messages in the agent's state
   are restored.
+- **Google ADK:** `RedactionPlugin` masks the request as the plugins see it. Text that an agent's own
+  `before_model_callback` adds afterwards is not masked; put that logic in a plugin listed before
+  `RedactionPlugin`. Live (bidirectional audio/video) sessions via `run_live` are not covered.
 - Detection is rule-based: it catches the formats listed above, not every possible personal detail.
   Test with `mode="detect"` on your real traffic before relying on it for compliance.
 

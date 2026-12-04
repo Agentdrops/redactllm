@@ -26,3 +26,7 @@ First release.
 - LiteLLM: `redactllm.integrations.litellm.completion` / `acompletion` for the SDK (any provider,
   streaming included), and `RedactLLMGuardrail` for the LiteLLM Proxy (`/chat/completions`, streamed
   or not, per-request vaults). Extra: `redactllm[litellm]`.
+- Google ADK: `redactllm.integrations.google_adk.RedactionPlugin` for `App` / `Runner` (google-adk 1.14+).
+  Masks every model call (contents, system instruction, function calls and responses), restores
+  replies and function-call arguments so tools get real values, streamed or not, with a fresh vault
+  per model call. Extra: `redactllm[google-adk]`.
