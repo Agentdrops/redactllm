@@ -53,7 +53,7 @@ def _prepare(
     if fam is None or "json" not in request.headers.get("content-type", "json"):
         return None, None, None
     r = redactor or default_redactor()
-    vault = r.current_vault()
+    vault = r.request_vault()  # per request: one user's values can't reach another's response
     try:
         payload = json.loads(body or b"{}")
         new_payload, counts = redact_payload(payload, fam, r, vault)

@@ -31,7 +31,7 @@ def guarded_redact(
     if mode == "off":
         return None
     r = redactor or default_redactor()
-    vault = r.current_vault()
+    vault = r.request_vault()  # per call: one user's values can't reach another's response
     counter = RedactionCounter(r, vault)
     try:
         redacted = fn(counter)

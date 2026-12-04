@@ -7,7 +7,11 @@ First release.
 - Rule-based detectors (no models): email, phone (India + international), credit card (Luhn),
   IBAN (mod-97), IPv4/IPv6, API keys, Aadhaar (Verhoeff), PAN, GSTIN (check character), IFSC,
   UPI ID, passport, voter ID. Indic-script digits are normalized before matching.
-- Reversible placeholders with a per-process vault; same value, same placeholder.
+- Reversible placeholders; same value, same placeholder.
+- One vault per request: `install()`, `wrap()` and every integration map placeholders per LLM call,
+  so one user's values can never be restored into another user's response (even when a user types
+  `<PHONE_1>` on purpose). `with session(vault):` keeps numbering across calls for one conversation.
+  `RedactResult.restore()` restores only that result's values.
 - Policies per label: mask, fake, hash, drop, allow.
 - `fake` policy: realistic, valid-format fake values (`Arjun Mehta`, a Luhn-valid card, a Verhoeff-valid
   Aadhaar...) instead of `<PHONE_1>` placeholders, restored like placeholders, including rewritten

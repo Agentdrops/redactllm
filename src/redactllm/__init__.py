@@ -11,8 +11,8 @@ Quick start::
 Or explicitly: ``redactllm.wrap(client)`` / ``OpenAI(http_client=redactllm.http_client())``.
 Plain text: ``redactllm.redact("call 98450 12345").text`` -> ``"call <PHONE_1>"``.
 
-No LLMs, no models, no network calls: detection is regex + checksums + context rules, and the
-placeholder vault lives in your process memory.
+No LLMs, no models, no network calls: detection is regex + checksums + context rules. Each LLM
+request gets its own placeholder vault in your process memory, so users never see each other's data.
 """
 
 from __future__ import annotations
@@ -45,14 +45,19 @@ logging.getLogger("redactllm").addHandler(logging.NullHandler())
 
 def redact(text: str, *, vault: Optional[Vault] = None) -> RedactResult:
     """Redact personal data in ``text`` using the default redactor.
-    Returns ``text`` unchanged when ``REDACTLLM_ENABLED=false``."""
+    Returns ``text`` unchanged when ``REDACTLLM_ENABLED=false``.
+
+    Restore with ``result.restore(answer)``: it puts back only this call's values. Without
+    ``vault=`` or an active :func:`session`, the process-wide vault is used, which is shared by
+    every caller; don't pair it with module-level :func:`restore` on a multi-user server."""
     if not enabled():
         return RedactResult(text if isinstance(text, str) else "")
     return default_redactor().redact(text, vault=vault)
 
 
 def restore(text: str, *, vault: Optional[Vault] = None) -> str:
-    """Put original values back in place of placeholders."""
+    """Put original values back in place of placeholders, from the active :func:`session` vault or
+    the process-wide one. On a multi-user server prefer ``RedactResult.restore()``."""
     return default_redactor().restore(text, vault=vault)
 
 

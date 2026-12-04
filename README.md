@@ -50,7 +50,7 @@ Your app:   "Thanks! We'll call 98450 12345 today."
 - [Integrations](#integrations): [LangChain](#langchain-agents), [LiteLLM](#litellm), [Google ADK](#google-adk)
 - [Plain text](#plain-text) and [partial restore](#restore-with-part-of-each-value-hidden)
 - [What it detects](#what-it-detects)
-- [Policies](#policies) and [fake values](#realistic-fake-values-instead-of-tags)
+- [Policies](#policies), [one vault per request](#one-vault-per-request) and [fake values](#realistic-fake-values-instead-of-tags)
 - [Production safety](#production-safety)
 - [How it works](#how-it-works)
 - [Examples](#examples)
@@ -183,8 +183,13 @@ can never be restored into another user's reply. Needs google-adk 1.14 or newer.
 r = redactllm.redact("call 98450 12345, mail ravi@example.com")
 r.text  # 'call <PHONE_1>, mail <EMAIL_1>'
 r.counts  # {'PHONE': 1, 'EMAIL': 1}
-redactllm.restore("We'll call <PHONE_1>")  # "We'll call 98450 12345"
+r.restore("We'll call <PHONE_1>")  # "We'll call 98450 12345"
 ```
+
+`r.restore()` puts back only the values `r` replaced. The module-level `redactllm.restore(text)`
+uses one vault shared by the whole process: fine in a script or notebook, but on a server shared
+by many users, use `r.restore()` (or `with redactllm.session():`) so one user's text can never be
+restored with another user's values.
 
 ```bash
 echo "call 98450 12345" | redactllm          # try it from the terminal
@@ -274,7 +279,23 @@ redactllm.set_policy(
 
 The same value always gets the same placeholder (`+91 98450 12345` and `98450-12345` are both
 `<PHONE_1>`), so the model can tell they're the same. Restore uses the first spelling it saw.
-Use `with redactllm.session():` to give one conversation its own numbering.
+
+### One vault per request
+
+Every LLM call gets its own vault (placeholder ↔ value map), whether it goes through `install()`,
+`wrap()` or an integration. A placeholder in a response can only be restored with values from that
+same request, so on a server shared by many users, one user's data can never appear in another
+user's answer, even if someone types `<PHONE_1>` on purpose. Numbering restarts with each request;
+multi-turn chats still work because the history you send is masked again, consistently, every time.
+
+If the provider keeps earlier turns for you (OpenAI `previous_response_id`, Conversations or
+Assistants threads), keep one vault per conversation so the numbering stays stable across calls:
+
+```python
+vault = vaults.setdefault(conversation_id, redactllm.Vault())  # one per conversation, never per process
+with redactllm.session(vault):
+    client.responses.create(model=..., input=text, previous_response_id=last_id)
+```
 
 ### Realistic fake values instead of tags
 
@@ -357,8 +378,9 @@ def audit(event):
 - Only user text is rewritten: message content, system prompts, tool results and tool-call
   arguments. Model names, roles, IDs, tool schemas and images are never touched.
 - Unknown endpoints (files, models, batches...) and non-JSON requests pass through unchanged.
-- The vault (placeholder ↔ original value) lives in your process memory with a size cap. Nothing is
-  written to disk or sent anywhere.
+- Each request gets its own vault (placeholder ↔ original value), in your process memory and
+  dropped when the response is done. Nothing is written to disk or sent anywhere, and nothing is
+  shared between users.
 - When streaming, at most a few characters (a possible partial placeholder) are held back, and
   always released before the end of the text.
 
