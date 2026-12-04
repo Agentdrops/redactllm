@@ -101,8 +101,14 @@ UPI_HANDLES = (
 
 def builtin_detectors() -> List[Detector]:
     """The default rule set. Order does not matter; overlaps are resolved by score."""
+    from .addresses import AddressDetector  # these modules import Detector/Span from here
+    from .names import PersonDetector
+
     upi_handles = "|".join(sorted(UPI_HANDLES, key=len, reverse=True))
     return [
+        # ---- names and addresses (cue words, name lists, address structure)
+        PersonDetector(),
+        AddressDetector(),
         # ---- global
         PatternDetector(
             "EMAIL",

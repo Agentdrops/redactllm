@@ -144,6 +144,16 @@ class Redactor:
         """Always redact these exact values (names, codenames, hostnames...)."""
         self.add_detector(LiteralDetector(_check_label(label), list(terms), score=0.99, source="terms"))
 
+    def add_names(self, first_names: Iterable[str] = (), surnames: Iterable[str] = ()) -> None:
+        """Teach the name detector more given names and surnames (case does not matter)."""
+        from .names import PersonDetector
+
+        first_names, surnames = list(first_names), list(surnames)
+        with self._lock:
+            for det in self._detectors:
+                if isinstance(det, PersonDetector):
+                    det.add_names(first_names, surnames)
+
     def allow_terms(self, terms: Iterable[str]) -> None:
         """Never redact text inside these values (e.g. your support email or company name)."""
         with self._lock:
@@ -228,6 +238,19 @@ class Redactor:
 
     def restore(self, text: str, *, vault: Optional[Vault] = None) -> str:
         return (vault if vault is not None else self.current_vault()).restore(text)
+
+    def restore_partial(
+        self,
+        text: str,
+        *,
+        rules: Optional[Mapping[str, object]] = None,
+        char: str = "*",
+        vault: Optional[Vault] = None,
+    ) -> str:
+        """Like :meth:`restore`, with part of each value hidden per label (``******2345``)."""
+        from .reveal import resolve
+
+        return (vault if vault is not None else self.current_vault()).restore(text, resolve(rules, char))
 
 
 # --------------------------------------------------------------------------- global configuration

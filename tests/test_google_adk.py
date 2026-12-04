@@ -79,7 +79,7 @@ def test_masks_prompt_and_restores_reply():
     events, stored = run(agent)
 
     sent = llm.seen[0]
-    assert last_text(sent) == "I'm Ravi, call me on <PHONE_1> or mail <EMAIL_1>"
+    assert last_text(sent) == "I'm <PERSON_1>, call me on <PHONE_1> or mail <EMAIL_1>"
     assert "ravi@example.com" not in str(sent.config.system_instruction)
     assert "<EMAIL_1>" in str(sent.config.system_instruction)
     assert final_text(events) == f"Sure, I'll call {PHONE} or mail ravi@example.com"
@@ -193,7 +193,7 @@ def test_detect_mode_sends_original_and_reports():
     run(Agent(name="a", model=llm))
     assert last_text(llm.seen[0]) == MSG
     assert events and events[0]["integration"] == "google_adk"
-    assert events[0]["counts"] == {"PHONE": 1, "EMAIL": 1}
+    assert events[0]["counts"] == {"PERSON": 1, "PHONE": 1, "EMAIL": 1}
 
 
 def test_off_switches(monkeypatch):

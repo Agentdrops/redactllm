@@ -10,9 +10,12 @@ import json
 import re
 import threading
 from collections import OrderedDict
-from typing import Dict, Optional, Tuple
+from typing import Callable, Dict, Optional, Tuple
 
 from .normalize import digits_only, normalize
+
+# render(label, original) -> text to show; used for partial restore ("******2345")
+Render = Callable[[str, str], str]
 
 # Tolerates small changes a model may make: "<PHONE_1>", "<phone_1>", "<PHONE 1>", "< PHONE_1 >".
 PLACEHOLDER_RE = re.compile(r"<\s*([A-Za-z][A-Za-z0-9_]*?)[_ ](\d+)\s*>")
@@ -81,26 +84,32 @@ class Vault:
 
     # ------------------------------------------------------------------ restore
 
-    def restore(self, text: str) -> str:
-        """Replace every known placeholder in ``text`` with its original value.
-        Unknown placeholders are left untouched."""
+    def _value(self, m: re.Match[str], render: Optional[Render]) -> Optional[str]:
+        original = self.lookup(m.group(1), m.group(2))
+        if original is None or render is None:
+            return original
+        return render(m.group(1).upper(), original)
+
+    def restore(self, text: str, render: Optional[Render] = None) -> str:
+        """Replace every known placeholder in ``text`` with its original value, or with
+        ``render(label, original)`` when given. Unknown placeholders are left untouched."""
         if "<" not in text:
             return text
 
         def sub(m: re.Match[str]) -> str:
-            original = self.lookup(m.group(1), m.group(2))
+            original = self._value(m, render)
             return original if original is not None else m.group(0)
 
         return PLACEHOLDER_RE.sub(sub, text)
 
-    def restore_json_text(self, text: str) -> str:
+    def restore_json_text(self, text: str, render: Optional[Render] = None) -> str:
         """Like :meth:`restore`, for text that is itself JSON (tool-call arguments): restored
         values are JSON-escaped so the surrounding JSON stays valid."""
         if "<" not in text:
             return text
 
         def sub(m: re.Match[str]) -> str:
-            original = self.lookup(m.group(1), m.group(2))
+            original = self._value(m, render)
             return json.dumps(original, ensure_ascii=False)[1:-1] if original is not None else m.group(0)
 
         return PLACEHOLDER_RE.sub(sub, text)
@@ -116,9 +125,10 @@ class StreamRestorer:
     (at most a few dozen characters) is held back until the next chunk or ``flush()``.
     """
 
-    def __init__(self, vault: Vault, json_text: bool = False):
+    def __init__(self, vault: Vault, json_text: bool = False, render: Optional[Render] = None):
         self.vault = vault
-        self._restore = vault.restore_json_text if json_text else vault.restore
+        self._fn = vault.restore_json_text if json_text else vault.restore
+        self._render = render
         self._pending = ""
 
     @property
@@ -133,11 +143,11 @@ class StreamRestorer:
         m = _PARTIAL_RE.search(text)
         if m and len(text) - m.start() <= _MAX_PLACEHOLDER:
             text, self._pending = text[: m.start()], text[m.start() :]
-        return self._restore(text)
+        return self._fn(text, self._render)
 
     def flush(self) -> str:
         text, self._pending = self._pending, ""
-        return self._restore(text)
+        return self._fn(text, self._render)
 
 
 def split_key(placeholder: str) -> Tuple[str, int]:

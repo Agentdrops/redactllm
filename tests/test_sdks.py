@@ -158,7 +158,7 @@ def test_openai_wrap_chat_and_tool_calls():
     fake = Fake()
     client = redactllm.wrap(oa(fake))
     r = client.chat.completions.create(model="gpt-6-luna", messages=[{"role": "user", "content": MSG}])
-    assert fake.seen[-1]["messages"][0]["content"] == "I'm Ravi, call <PHONE_1>, mail <EMAIL_1>"
+    assert fake.seen[-1]["messages"][0]["content"] == "I'm <PERSON_1>, call <PHONE_1>, mail <EMAIL_1>"
     assert r.choices[0].message.content == "Echo: " + MSG
     r = client.chat.completions.create(
         model="gpt-6-luna",
@@ -176,7 +176,7 @@ def test_openai_streaming_and_responses_api():
     )
     assert "".join(ch.choices[0].delta.content or "" for ch in stream if ch.choices) == "Echo: " + MSG
     r = client.responses.create(model="gpt-6-luna", input=MSG)
-    assert fake.seen[-1]["input"] == "I'm Ravi, call <PHONE_1>, mail <EMAIL_1>"
+    assert fake.seen[-1]["input"] == "I'm <PERSON_1>, call <PHONE_1>, mail <EMAIL_1>"
     assert r.output_text == "Echo: " + MSG
 
 
@@ -227,7 +227,7 @@ def test_anthropic_wrap_text_and_tool_use():
         )
     )
     r = client.messages.create(model="claude-opus-5-5", max_tokens=50, messages=[{"role": "user", "content": MSG}])
-    assert fake.seen[-1]["messages"][0]["content"] == "I'm Ravi, call <PHONE_1>, mail <EMAIL_1>"
+    assert fake.seen[-1]["messages"][0]["content"] == "I'm <PERSON_1>, call <PHONE_1>, mail <EMAIL_1>"
     assert r.content[0].text == "Noted " + MSG
     assert r.content[1].input == {"email": "ravi@example.com"}
 

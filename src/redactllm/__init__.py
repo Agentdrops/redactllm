@@ -19,8 +19,10 @@ from __future__ import annotations
 
 __version__ = "0.1.0"
 
-from typing import Iterable, Optional
+from typing import Iterable, Mapping, Optional
 
+from . import reveal
+from .addresses import AddressDetector
 from .detectors import Detector, PatternDetector, Span
 from .engine import (
     Config,
@@ -38,6 +40,7 @@ from .engine import (
     session,
 )
 from .exceptions import ConfigError, RedactionError, RedactLLMError
+from .names import PersonDetector
 from .transport import async_http_client, http_client, install, installed, uninstall, unwrap, wrap
 from .vault import StreamRestorer, Vault
 
@@ -55,6 +58,24 @@ def restore(text: str, *, vault: Optional[Vault] = None) -> str:
     return default_redactor().restore(text, vault=vault)
 
 
+def restore_partial(
+    text: str,
+    *,
+    rules: Optional[Mapping[str, object]] = None,
+    char: str = "*",
+    vault: Optional[Vault] = None,
+) -> str:
+    """Put original values back with part of each one hidden, chosen per label::
+
+        restore_partial("We'll call <PHONE_1>, <PERSON_1>")  # "We'll call ******2345, Ravi"
+
+    Phone, Aadhaar, card, PAN... show their last 4 characters, emails and UPI IDs their first letter
+    and domain; names, addresses and your own labels come back in full. Override per label with a
+    function, an int (keep that many last characters), ``"show"`` or ``"hide"``:
+    ``rules={"PHONE": 2, "PERSON": "hide", "EMPLOYEE_ID": redactllm.reveal.keep_first(3)}``."""
+    return default_redactor().restore_partial(text, rules=rules, char=char, vault=vault)
+
+
 def detect(text: str) -> list:
     """Return detected spans without changing anything (none when ``REDACTLLM_ENABLED=false``)."""
     if not enabled():
@@ -70,6 +91,12 @@ def add_pattern(label: str, pattern: str, **kwargs) -> None:
 def add_terms(label: str, terms: Iterable[str]) -> None:
     """Always redact these exact values (names, codenames, hostnames)."""
     default_redactor().add_terms(label, terms)
+
+
+def add_names(first_names: Iterable[str] = (), surnames: Iterable[str] = ()) -> None:
+    """Add given names and surnames to the built-in name lists:
+    ``add_names(first_names=["Abhiram"], surnames=["Venkatachalam"])``."""
+    default_redactor().add_names(first_names, surnames)
 
 
 def allow_terms(terms: Iterable[str]) -> None:
@@ -91,6 +118,8 @@ __all__ = [
     "__version__",
     "redact",
     "restore",
+    "restore_partial",
+    "reveal",
     "detect",
     "install",
     "uninstall",
@@ -106,6 +135,7 @@ __all__ = [
     "set_policy",
     "add_pattern",
     "add_terms",
+    "add_names",
     "allow_terms",
     "add_detector",
     "context",
@@ -120,6 +150,8 @@ __all__ = [
     "StreamRestorer",
     "Detector",
     "PatternDetector",
+    "PersonDetector",
+    "AddressDetector",
     "Span",
     "RedactLLMError",
     "RedactionError",
