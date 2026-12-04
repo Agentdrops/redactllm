@@ -19,6 +19,7 @@ from __future__ import annotations
 
 __version__ = "0.1.0"
 
+import logging
 from typing import Iterable, Mapping, Optional
 
 from . import fakes, reveal
@@ -37,6 +38,9 @@ from .core.vault import StreamRestorer, Vault
 from .detection.base import Detector, PatternDetector, Span
 from .exceptions import ConfigError, RedactionError, RedactLLMError
 from .http.transport import async_http_client, http_client, install, installed, uninstall, unwrap, wrap
+
+# A library must not configure logging; the app decides where redactllm's messages go.
+logging.getLogger("redactllm").addHandler(logging.NullHandler())
 
 
 def redact(text: str, *, vault: Optional[Vault] = None) -> RedactResult:
@@ -115,44 +119,44 @@ def set_faker(label: str, faker) -> None:
 
 
 __all__ = [
+    "Config",
+    "ConfigError",
+    "Detector",
+    "Entity",
+    "PatternDetector",
+    "RedactLLMError",
+    "RedactResult",
+    "RedactionError",
+    "Redactor",
+    "Span",
+    "StreamRestorer",
+    "Vault",
     "__version__",
-    "redact",
-    "restore",
-    "restore_partial",
-    "reveal",
-    "detect",
-    "install",
-    "uninstall",
-    "installed",
-    "wrap",
-    "unwrap",
-    "http_client",
-    "async_http_client",
-    "configure",
-    "get_config",
-    "effective_mode",
-    "enabled",
-    "set_policy",
-    "set_faker",
-    "fakes",
+    "add_detector",
     "add_pattern",
     "add_terms",
     "allow_terms",
-    "add_detector",
+    "async_http_client",
+    "configure",
     "context",
-    "session",
+    "detect",
+    "effective_mode",
+    "enabled",
+    "fakes",
+    "get_config",
+    "http_client",
+    "install",
+    "installed",
     "on_redact",
+    "redact",
     "reset",
-    "Redactor",
-    "RedactResult",
-    "Entity",
-    "Config",
-    "Vault",
-    "StreamRestorer",
-    "Detector",
-    "PatternDetector",
-    "Span",
-    "RedactLLMError",
-    "RedactionError",
-    "ConfigError",
+    "restore",
+    "restore_partial",
+    "reveal",
+    "session",
+    "set_faker",
+    "set_policy",
+    "uninstall",
+    "unwrap",
+    "wrap",
 ]

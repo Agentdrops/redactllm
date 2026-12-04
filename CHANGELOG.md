@@ -25,7 +25,10 @@ First release.
   off completely (nothing is patched, wrapped or redacted). `REDACTLLM_MODE` is also read from `.env`.
 - `restore_partial()`: restore with part of each value hidden, per label (phone `***** *2345`, email
   `r***@example.com`; other labels in full). Rules can be changed per label (`redactllm.reveal`).
-- `redactllm` command-line tool.
+- `redactllm` command-line tool. Bad `--policy` values and unreadable files are reported as usage
+  errors (exit code 2), not tracebacks.
+- The `redactllm` logger has a `NullHandler`, as libraries should: your app decides where its
+  messages go.
 - LangChain: `redactllm.integrations.langchain.RedactionMiddleware` for `create_agent` (LangChain 1.0+).
   Masks every model call, restores replies, tool-call arguments and structured output, so tools get
   real values. Works with any LangChain chat model. Extra: `redactllm[langchain]`.

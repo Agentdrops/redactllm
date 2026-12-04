@@ -106,10 +106,10 @@ def clear_listeners() -> None:
 def emit_audit(event: dict) -> None:
     if _config.log_counts and event.get("counts"):
         logger.info("redactllm: %s %s %s", event.get("mode"), event.get("direction"), event["counts"])
-    for fn in list(_listeners):
+    for fn in _listeners:
         try:
             fn(event)
-        except Exception:  # a broken audit hook must never break the app
+        except Exception:  # noqa: PERF203 - a broken audit hook must never break the app
             logger.exception("redactllm: audit listener failed")
 
 

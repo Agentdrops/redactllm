@@ -42,7 +42,7 @@ from ._common import ChunkRestorer, guarded_redact
 
 logger = logging.getLogger("redactllm")
 
-__all__ = ["completion", "acompletion", "redact_messages", "restore_response", "RedactLLMGuardrail"]
+__all__ = ["RedactLLMGuardrail", "acompletion", "completion", "redact_messages", "restore_response"]
 
 
 # --------------------------------------------------------------------------- shared helpers

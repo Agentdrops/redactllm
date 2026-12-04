@@ -10,10 +10,12 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from pathlib import Path
 from typing import Optional, Sequence
 
 from . import __version__
 from .core.redactor import Redactor
+from .exceptions import ConfigError
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -32,12 +34,30 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     p.add_argument("--version", action="version", version=f"redactllm {__version__}")
     args = p.parse_args(argv)
 
-    text = sys.stdin.read() if args.file == "-" else open(args.file, encoding="utf-8").read()
-    policy = dict(item.split("=", 1) for item in args.policy)
-    result = Redactor(policy=policy).redact(text)
+    policy = {}
+    for item in args.policy:
+        label, sep, action = item.partition("=")
+        if not sep or not label.strip() or not action.strip():
+            p.error(f"--policy expects LABEL=ACTION, got {item!r}")
+        policy[label.strip()] = action.strip()
+
+    try:
+        redactor = Redactor(policy=policy)
+    except ConfigError as exc:
+        p.error(str(exc))
+
+    if args.file == "-":
+        text = sys.stdin.read()
+    else:
+        try:
+            text = Path(args.file).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            p.exit(2, f"redactllm: cannot read {args.file}: {exc}\n")
+
+    result = redactor.redact(text)
 
     if args.json:
-        print(
+        print(  # noqa: T201 - CLI output
             json.dumps(
                 {
                     "text": result.text,
@@ -64,7 +84,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             sys.stdout.write("\n")
         if result.entities:
             summary = ", ".join(f"{k}: {v}" for k, v in result.counts.items())
-            print(f"\nredacted {len(result.entities)} item(s) ({summary})", file=sys.stderr)
+            print(f"\nredacted {len(result.entities)} item(s) ({summary})", file=sys.stderr)  # noqa: T201
     return 0
 
 

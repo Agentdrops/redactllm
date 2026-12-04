@@ -73,7 +73,7 @@ def test_request_redacted_response_restored(flavor):
 @pytest.mark.parametrize("flavor", FLAVORS)
 @pytest.mark.parametrize("piece", [1, 3, 10])
 def test_streaming_restored(flavor, piece):
-    client, server = client_for(flavor, stream_piece=piece)
+    client, _server = client_for(flavor, stream_piece=piece)
     assert stream_text(chat(client, stream=True)) == "Echo: " + MSG
 
 

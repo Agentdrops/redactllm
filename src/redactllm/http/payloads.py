@@ -23,7 +23,7 @@ def family(path: str) -> Optional[str]:
         return "openai_chat"
     if p.endswith("/responses"):
         return "openai_responses"
-    if p.endswith("/messages") or p.endswith("/messages/count_tokens"):
+    if p.endswith(("/messages", "/messages/count_tokens")):
         return "anthropic"
     if ":generateContent" in p or ":streamGenerateContent" in p or ":countTokens" in p:
         return "gemini"

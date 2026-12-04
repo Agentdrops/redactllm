@@ -8,17 +8,17 @@ import redactllm
 
 pytest.importorskip("google.adk")
 
-from google.adk.agents import Agent  # noqa: E402
-from google.adk.agents.run_config import RunConfig, StreamingMode  # noqa: E402
-from google.adk.apps import App  # noqa: E402
-from google.adk.models.base_llm import BaseLlm  # noqa: E402
-from google.adk.models.llm_request import LlmRequest  # noqa: E402
-from google.adk.models.llm_response import LlmResponse  # noqa: E402
-from google.adk.runners import Runner  # noqa: E402
-from google.adk.sessions import InMemorySessionService  # noqa: E402
-from google.genai import types  # noqa: E402
+from google.adk.agents import Agent
+from google.adk.agents.run_config import RunConfig, StreamingMode
+from google.adk.apps import App
+from google.adk.models.base_llm import BaseLlm
+from google.adk.models.llm_request import LlmRequest
+from google.adk.models.llm_response import LlmResponse
+from google.adk.runners import Runner
+from google.adk.sessions import InMemorySessionService
+from google.genai import types
 
-from redactllm.integrations.google_adk import RedactionPlugin  # noqa: E402
+from redactllm.integrations.google_adk import RedactionPlugin
 
 PHONE = "98450 12345"
 MSG = f"I'm Ravi, call me on {PHONE} or mail ravi@example.com"

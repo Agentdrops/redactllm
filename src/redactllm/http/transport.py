@@ -63,7 +63,7 @@ def _prepare(
     emit_audit(
         {"direction": "request", "mode": mode, "family": fam, "url": str(request.url).split("?")[0], "counts": counts}
     )
-    if mode == "detect" or not counts and len(vault) == 0:
+    if mode == "detect" or (not counts and len(vault) == 0):
         return None, None, None
     new_body = json.dumps(new_payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     return new_body, (fam, vault), None
@@ -122,7 +122,7 @@ def _module_classes(modname: str) -> Any:
             await self._response.aclose()
 
     def _restore_response(request: Any, response: Any, ctx: tuple, content: Optional[bytes]) -> Any:
-        fam, vault = ctx
+        _, vault = ctx
         try:
             new = _restore_body(content or b"", vault)
         except Exception:
