@@ -15,5 +15,7 @@ result = redactllm.redact(text)
 print(result.text)
 print(result.counts)
 
-reply = "Thanks! We'll call <PHONE_1> and send the receipt for <CREDIT_CARD_1>."
-print(redactllm.restore(reply))
+# Pretend the model answered with the placeholders it was given (each has a random tag, <PHONE_1·k3f9>).
+ph = {e.label: e.replacement for e in result.entities}
+reply = f"Thanks! We'll call {ph['PHONE']} and send the receipt for {ph['CREDIT_CARD']}."
+print(result.restore(reply))  # only values masked in `result` come back

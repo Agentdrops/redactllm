@@ -13,7 +13,7 @@ import logging
 from typing import Any, Dict, Optional, Tuple
 
 from ..core.config import default_redactor, effective_mode, emit_audit, enabled, get_config
-from ..core.redactor import Redactor
+from ..core.redactor import Redactor, in_session
 from ..core.vault import Vault
 from .payloads import family, redact_payload, restore_json
 from .sse import SSEProcessor
@@ -56,6 +56,7 @@ def _prepare(
     vault = r.request_vault()  # per request: one user's values can't reach another's response
     try:
         payload = json.loads(body or b"{}")
+        _warn_if_stateful(fam, payload)
         new_payload, counts = redact_payload(payload, fam, r, vault)
     except Exception as exc:
         logger.exception("redactllm: redaction failed for %s", request.url.path)
@@ -67,6 +68,24 @@ def _prepare(
         return None, None, None
     new_body = json.dumps(new_payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     return new_body, (fam, vault), None
+
+
+_warned_stateful = False
+
+
+def _warn_if_stateful(fam: str, payload: Any) -> None:
+    """Placeholders from earlier requests can't be restored when the provider keeps the conversation
+    and we use a fresh vault per request; say once how to fix it."""
+    global _warned_stateful
+    if _warned_stateful or in_session() or fam != "openai_responses" or not isinstance(payload, dict):
+        return
+    if payload.get("previous_response_id") or payload.get("conversation"):
+        _warned_stateful = True
+        logger.warning(
+            "redactllm: this request continues a stored conversation (previous_response_id / conversation), but "
+            "each request gets a fresh placeholder vault, so values masked in earlier requests won't be restored. "
+            "Wrap the conversation in `with redactllm.session(vault):`, one vault per user or conversation."
+        )
 
 
 def _rebuild_request(mod: Any, request: Any, body: bytes) -> Any:

@@ -7,11 +7,13 @@ First release.
 - Rule-based detectors (no models): email, phone (India + international), credit card (Luhn),
   IBAN (mod-97), IPv4/IPv6, API keys, Aadhaar (Verhoeff), PAN, GSTIN (check character), IFSC,
   UPI ID, passport, voter ID. Indic-script digits are normalized before matching.
-- Reversible placeholders; same value, same placeholder.
-- One vault per request: `install()`, `wrap()` and every integration map placeholders per LLM call,
-  so one user's values can never be restored into another user's response (even when a user types
-  `<PHONE_1>` on purpose). `with session(vault):` keeps numbering across calls for one conversation.
-  `RedactResult.restore()` restores only that result's values.
+- Reversible placeholders; same value, same placeholder within a request or session.
+- Cross-user isolation: integrations (`install()`, `wrap()`, `http_client()`, LangChain, LiteLLM,
+  Google ADK) use a fresh vault for every request and restore only placeholders issued in that
+  request, or in an explicit `session()` for stored conversations (`previous_response_id`).
+  Placeholders carry a random per-vault tag (`<PHONE_1·k3f9>`) and untagged or foreign placeholders
+  are never restored, so they can't be guessed or injected. `RedactResult.restore()` restores only
+  the values of one `redact()` call. A warning is logged once for `previous_response_id` without a session.
 - Policies per label: mask, fake, hash, drop, allow.
 - `fake` policy: realistic, valid-format fake values (`Arjun Mehta`, a Luhn-valid card, a Verhoeff-valid
   Aadhaar...) instead of `<PHONE_1>` placeholders, restored like placeholders, including rewritten
