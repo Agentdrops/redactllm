@@ -17,7 +17,7 @@ request gets its own placeholder vault in your process memory, so users never se
 
 from __future__ import annotations
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 import logging
 from typing import Iterable, Mapping, Optional

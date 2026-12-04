@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1 (2026-12-04)
+
+- No library changes. Releases now wait for manual approval before publishing to PyPI.
+
 ## 0.1.0 (2026-12-04)
 
 First release.
