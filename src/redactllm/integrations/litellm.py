@@ -35,9 +35,9 @@ try:
 except ImportError as exc:  # pragma: no cover - exercised only without litellm
     raise ImportError('redactllm.integrations.litellm needs LiteLLM: pip install "redactllm[litellm]"') from exc
 
-from ..engine import Redactor
-from ..payloads import _Counter, _openai_chat
-from ..vault import Vault
+from ..core.redactor import Redactor
+from ..core.vault import Vault
+from ..http.payloads import RedactionCounter, redact_openai_chat
 from ._common import ChunkRestorer, guarded_redact
 
 logger = logging.getLogger("redactllm")
@@ -48,9 +48,9 @@ __all__ = ["completion", "acompletion", "redact_messages", "restore_response", "
 # --------------------------------------------------------------------------- shared helpers
 
 
-def _redact_chat(c: _Counter, messages: Any) -> Any:
+def _redact_chat(c: RedactionCounter, messages: Any) -> Any:
     body = {"messages": messages}
-    _openai_chat(c, body)
+    redact_openai_chat(c, body)
     return body["messages"]
 
 
@@ -226,7 +226,7 @@ class RedactLLMGuardrail(CustomGuardrail):
             return data
         if not isinstance(data.get("messages"), list):
             return data
-        from ..engine import session
+        from ..core.redactor import session
 
         if not _call_id(data):
             import uuid

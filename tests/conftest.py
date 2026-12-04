@@ -1,7 +1,7 @@
 import pytest
 
 import redactllm
-from redactllm.validators import gstin_check_char, verhoeff_check_digit
+from redactllm.detection.validators import gstin_check_char, verhoeff_check_digit
 
 
 def make_aadhaar(prefix: str = "23456789012") -> str:

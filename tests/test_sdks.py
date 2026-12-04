@@ -10,7 +10,7 @@ import redactllm
 openai = pytest.importorskip("openai")
 anthropic = pytest.importorskip("anthropic")
 
-from redactllm.transport import _http_module_of  # noqa: E402
+from redactllm.http.transport import _http_module_of  # noqa: E402
 
 # Newer SDKs use httpx2, older ones httpx: test with whichever each SDK really uses.
 OHTTP = importlib.import_module(_http_module_of(openai.OpenAI(api_key="x")._client))
@@ -194,7 +194,7 @@ def test_install_protects_new_clients_and_uninstall():
 
 
 def test_blocked_request_surfaces_as_bad_request(monkeypatch):
-    import redactllm.transport as t
+    import redactllm.http.transport as t
 
     monkeypatch.setattr(t, "redact_payload", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("x")))
     fake = Fake()

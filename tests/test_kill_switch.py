@@ -3,7 +3,7 @@
 import pytest
 
 import redactllm
-from redactllm import envfile
+from redactllm.core import envfile
 
 from .test_transport import FLAVORS, MSG, chat, client_for
 

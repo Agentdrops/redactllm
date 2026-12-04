@@ -11,10 +11,27 @@ Thanks for helping keep personal data out of LLM APIs.
 - **Only user text is rewritten.** Request handlers must never touch model names, roles, IDs,
   tool schemas or binary data, and unknown formats must pass through unchanged.
 
+## Code layout
+
+```
+src/redactllm/
+  __init__.py      public API (redact, restore, install, wrap, configure...)
+  cli.py  exceptions.py  reveal.py
+  core/            redactor.py (Redactor, sessions, known values), config.py (global config,
+                   kill switch, audit hooks, default redactor), vault.py, envfile.py, normalize.py
+  detection/       base.py (Span, Detector, PatternDetector, LiteralDetector), builtin.py (default
+                   rule set), validators.py
+  http/            transport.py (httpx patching), payloads.py (request formats), sse.py (streams)
+  integrations/    LangChain, LiteLLM, Google ADK adapters
+```
+
+Dependencies point one way: `detection` → `core.normalize`; `core` → `detection`; `http` and
+`integrations` → `core`. Keep new modules inside that order to avoid import cycles.
+
 ## Adding a detector
 
-1. Add a `PatternDetector` in `src/redactllm/detectors.py` (and a validator in `validators.py` if
-   the format has a checksum).
+1. Add a `PatternDetector` in `src/redactllm/detection/builtin.py` (and a validator in
+   `detection/validators.py` if the format has a checksum).
 2. Add positive **and** negative cases in `tests/test_detectors.py`, including look-alikes that must
    *not* match.
 3. Add it to the table in the README.

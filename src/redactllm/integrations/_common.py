@@ -5,10 +5,11 @@ from __future__ import annotations
 import logging
 from typing import Any, Callable, Dict, Optional, Tuple, TypeVar
 
-from ..engine import Redactor, default_redactor, effective_mode, emit_audit, get_config
+from ..core.config import default_redactor, effective_mode, emit_audit, get_config
+from ..core.redactor import Redactor
+from ..core.vault import StreamRestorer, Vault
 from ..exceptions import RedactionError
-from ..payloads import _Counter
-from ..vault import StreamRestorer, Vault
+from ..http.payloads import RedactionCounter
 
 logger = logging.getLogger("redactllm")
 
@@ -18,7 +19,7 @@ T = TypeVar("T")
 def guarded_redact(
     integration: str,
     redactor: Optional[Redactor],
-    fn: Callable[[_Counter], T],
+    fn: Callable[[RedactionCounter], T],
 ) -> Optional[Tuple[T, Vault]]:
     """Run ``fn`` (which redacts through the counter it's given) under redactllm's global rules.
 
@@ -31,7 +32,7 @@ def guarded_redact(
         return None
     r = redactor or default_redactor()
     vault = r.current_vault()
-    counter = _Counter(r, vault)
+    counter = RedactionCounter(r, vault)
     try:
         redacted = fn(counter)
     except Exception as exc:

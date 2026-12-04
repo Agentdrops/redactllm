@@ -2,8 +2,9 @@ import json
 
 import pytest
 
-from redactllm.engine import default_redactor
-from redactllm.payloads import SSEProcessor, family, redact_payload, restore_json
+from redactllm.core.config import default_redactor
+from redactllm.http.payloads import family, redact_payload, restore_json
+from redactllm.http.sse import SSEProcessor
 
 PII = "call 98450 12345 or mail ravi@example.com"
 RED = "call <PHONE_1> or mail <EMAIL_1>"

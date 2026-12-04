@@ -147,6 +147,34 @@ redactllm.restore("We'll call <PHONE_1>")  # "We'll call 98450 12345"
 echo "call 98450 12345" | redactllm          # try it from the terminal
 ```
 
+### Restore with part of each value hidden
+
+Showing the answer to someone who shouldn't see the full number (a support agent, a log, a screen
+share)? `restore_partial()` puts values back with most characters starred, chosen per label:
+
+```python
+redactllm.restore_partial("Thanks <PERSON_1>, we'll call <PHONE_1> and mail <EMAIL_1>")
+# "Thanks Ravi, we'll call ***** *2345 and mail r***@example.com"
+```
+
+| Label | Shown as |
+|---|---|
+| `PHONE`, `AADHAAR`, `CREDIT_CARD`, `IBAN`, `PAN`, `GSTIN`, `VOTER_ID` | last 4: `**** **** 0124` |
+| `PASSPORT` | last 3 |
+| `EMAIL`, `UPI_ID` | first letter + domain: `r***@okhdfcbank` |
+| `IFSC` | bank code: `HDFC*******` |
+| `API_KEY`, `IP_ADDRESS` | first 4 / first 3 characters |
+| `PERSON` (from `context(known=...)`) and your own labels | in full |
+
+Spaces, dashes and `+` are kept, so values keep their shape. Change any label with a function, an int
+(keep that many last characters), `"show"` or `"hide"`, and pick another mask character:
+
+```python
+from redactllm.reveal import keep_first
+
+redactllm.restore_partial(text, rules={"PHONE": 2, "PERSON": "hide", "EMPLOYEE_ID": keep_first(3)}, char="X")
+```
+
 ## What it detects
 
 | Label | Examples | How it's validated |

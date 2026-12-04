@@ -13,7 +13,7 @@ import sys
 from typing import Optional, Sequence
 
 from . import __version__
-from .engine import Redactor
+from .core.redactor import Redactor
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:

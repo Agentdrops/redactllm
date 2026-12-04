@@ -19,27 +19,24 @@ from __future__ import annotations
 
 __version__ = "0.1.0"
 
-from typing import Iterable, Optional
+from typing import Iterable, Mapping, Optional
 
-from .detectors import Detector, PatternDetector, Span
-from .engine import (
+from . import reveal
+from .core.config import (
     Config,
-    Entity,
-    Redactor,
-    RedactResult,
     configure,
-    context,
     default_redactor,
     effective_mode,
     enabled,
     get_config,
     on_redact,
     reset,
-    session,
 )
+from .core.redactor import Entity, Redactor, RedactResult, context, session
+from .core.vault import StreamRestorer, Vault
+from .detection.base import Detector, PatternDetector, Span
 from .exceptions import ConfigError, RedactionError, RedactLLMError
-from .transport import async_http_client, http_client, install, installed, uninstall, unwrap, wrap
-from .vault import StreamRestorer, Vault
+from .http.transport import async_http_client, http_client, install, installed, uninstall, unwrap, wrap
 
 
 def redact(text: str, *, vault: Optional[Vault] = None) -> RedactResult:
@@ -53,6 +50,24 @@ def redact(text: str, *, vault: Optional[Vault] = None) -> RedactResult:
 def restore(text: str, *, vault: Optional[Vault] = None) -> str:
     """Put original values back in place of placeholders."""
     return default_redactor().restore(text, vault=vault)
+
+
+def restore_partial(
+    text: str,
+    *,
+    rules: Optional[Mapping[str, object]] = None,
+    char: str = "*",
+    vault: Optional[Vault] = None,
+) -> str:
+    """Put original values back with part of each one hidden, chosen per label::
+
+        restore_partial("We'll call <PHONE_1>, <PERSON_1>")  # "We'll call ******2345, Ravi"
+
+    Phone, Aadhaar, card, PAN... show their last 4 characters, emails and UPI IDs their first letter
+    and domain; names, addresses and your own labels come back in full. Override per label with a
+    function, an int (keep that many last characters), ``"show"`` or ``"hide"``:
+    ``rules={"PHONE": 2, "PERSON": "hide", "EMPLOYEE_ID": redactllm.reveal.keep_first(3)}``."""
+    return default_redactor().restore_partial(text, rules=rules, char=char, vault=vault)
 
 
 def detect(text: str) -> list:
@@ -91,6 +106,8 @@ __all__ = [
     "__version__",
     "redact",
     "restore",
+    "restore_partial",
+    "reveal",
     "detect",
     "install",
     "uninstall",

@@ -12,9 +12,11 @@ import json
 import logging
 from typing import Any, Dict, Optional, Tuple
 
-from .engine import Redactor, default_redactor, effective_mode, emit_audit, enabled, get_config
-from .payloads import SSEProcessor, family, redact_payload, restore_json
-from .vault import Vault
+from ..core.config import default_redactor, effective_mode, emit_audit, enabled, get_config
+from ..core.redactor import Redactor
+from ..core.vault import Vault
+from .payloads import family, redact_payload, restore_json
+from .sse import SSEProcessor
 
 logger = logging.getLogger("redactllm")
 
