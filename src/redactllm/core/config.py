@@ -36,8 +36,12 @@ def configure(
     min_score: Optional[float] = None,
     hash_salt: Optional[str] = None,
     log_counts: Optional[bool] = None,
+    fake: Optional[bool] = None,
 ) -> Config:
-    """Change global behaviour. ``REDACTLLM_MODE`` (environment or ``.env``) always overrides ``mode``."""
+    """Change global behaviour. ``REDACTLLM_MODE`` (environment or ``.env``) always overrides ``mode``.
+
+    ``fake=True`` sends realistic fake values instead of ``<PHONE_1>``-style placeholders (see
+    :func:`redactllm.set_policy`)."""
     if mode is not None:
         if mode not in MODES:
             raise ConfigError(f"unknown mode {mode!r}; choose one of {MODES}")
@@ -54,6 +58,8 @@ def configure(
         default_redactor().hash_salt = hash_salt
     if log_counts is not None:
         _config.log_counts = log_counts
+    if fake is not None:
+        default_redactor().set_policy(fake=fake)
     return _config
 
 

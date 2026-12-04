@@ -21,7 +21,7 @@ __version__ = "0.1.0"
 
 from typing import Iterable, Mapping, Optional
 
-from . import reveal
+from . import fakes, reveal
 from .core.config import (
     Config,
     configure,
@@ -97,9 +97,21 @@ def add_detector(detector: Detector) -> None:
     default_redactor().add_detector(detector)
 
 
-def set_policy(policy: dict) -> None:
-    """Per-label action: ``mask`` (default, reversible), ``hash``, ``drop`` or ``allow``."""
-    default_redactor().set_policy(policy)
+def set_policy(policy: Optional[dict] = None, *, fake: Optional[bool] = None) -> None:
+    """Per-label action: ``mask`` (default, reversible placeholder), ``fake`` (reversible realistic
+    fake value), ``hash``, ``drop`` or ``allow``::
+
+        set_policy({"PHONE": "fake", "EMAIL": "hash"})
+        set_policy(fake=True)    # every masked label that can be faked gets a fake value
+        set_policy(fake=False)   # back to placeholders (the default)
+    """
+    default_redactor().set_policy(policy, fake=fake)
+
+
+def set_faker(label: str, faker) -> None:
+    """Fake values for your own label: ``set_faker("EMPLOYEE_ID", lambda v, rng: f"EMP-{rng.randint(0, 999999):06d}")``.
+    See :mod:`redactllm.fakes` for ready-made fakers."""
+    default_redactor().set_faker(label, faker)
 
 
 __all__ = [
@@ -121,6 +133,8 @@ __all__ = [
     "effective_mode",
     "enabled",
     "set_policy",
+    "set_faker",
+    "fakes",
     "add_pattern",
     "add_terms",
     "allow_terms",

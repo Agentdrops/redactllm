@@ -8,7 +8,11 @@ First release.
   IBAN (mod-97), IPv4/IPv6, API keys, Aadhaar (Verhoeff), PAN, GSTIN (check character), IFSC,
   UPI ID, passport, voter ID. Indic-script digits are normalized before matching.
 - Reversible placeholders with a per-process vault; same value, same placeholder.
-- Policies per label: mask, hash, drop, allow.
+- Policies per label: mask, fake, hash, drop, allow.
+- `fake` policy: realistic, valid-format fake values (`Arjun Mehta`, a Luhn-valid card, a Verhoeff-valid
+  Aadhaar...) instead of `<PHONE_1>` placeholders, restored like placeholders, including rewritten
+  forms, first names alone and streams. `set_policy(fake=True/False)` or `configure(fake=...)` switches
+  every fakeable label; `set_faker()` adds fakers for your own labels.
 - Custom patterns, terms, allow-lists, custom `Detector` classes, and known values per request.
 - HTTP-layer integration for `httpx` and `httpx2`: `install()`, `wrap()`, `http_client()`,
   `async_http_client()`, `unwrap()`, `uninstall()`; proxy transports are covered.

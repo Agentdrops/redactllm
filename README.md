@@ -221,6 +221,7 @@ Every label is **masked** (reversible) by default. Change it per label:
 ```python
 redactllm.set_policy(
     {
+        "PHONE": "fake",  # +91 87316 40925: a realistic fake, reversible (see below)
         "EMAIL": "hash",  # <EMAIL#1f3a9c2e>: stable, not reversible
         "API_KEY": "drop",  # <API_KEY>: removed, not reversible
         "IP_ADDRESS": "allow",  # sent as-is
@@ -231,6 +232,44 @@ redactllm.set_policy(
 The same value always gets the same placeholder (`+91 98450 12345` and `98450-12345` are both
 `<PHONE_1>`), so the model can tell they're the same. Restore uses the first spelling it saw.
 Use `with redactllm.session():` to give one conversation its own numbering.
+
+### Realistic fake values instead of tags
+
+Some models handle `<PHONE_1>` worse than natural text: they drop it, reformat it, or answer less
+well. The `fake` policy sends a made-up value of the same kind instead, and still puts the real one
+back in the answer:
+
+```python
+redactllm.set_policy(fake=True)  # every label that can be faked
+redactllm.set_policy({"PHONE": "fake", "PERSON": "fake"})  # or only some labels
+redactllm.set_policy(fake=False)  # back to placeholders (the default)
+```
+
+```
+Your app:   "I'm Ravi Kumar, call +91 98450 12345, mail ravi@example.com"
+To the API: "I'm Arjun Mehta, call +91 87316 40925, mail kavya.iyer@example.com"
+Model:      "Sure Arjun, I'll call +91 87316 40925."
+Your app:   "Sure Ravi, I'll call +91 98450 12345."
+```
+
+- **Same kind and shape:** fakes keep the original's layout (`+91`, spaces, dashes) and pass the same
+  checks as real values: Luhn for cards, Verhoeff for Aadhaar, the PAN holder type, the GSTIN and
+  IBAN check characters. Emails use the reserved `example.com` domain, IP addresses the
+  documentation ranges, API keys keep their provider prefix.
+- **Reversible, even when the model rewrites them:** `87316-40925`, `8731640925`, the number without
+  `+91`, `ARJUN MEHTA`, or just `Arjun` or `Mehta` on their own all restore to the real value. Works
+  with streaming, tool-call arguments and `restore_partial()`.
+- **Never ambiguous:** a fake is never a real value in the vault, never another value's fake, and
+  never text already in the request. The same value always gets the same fake.
+- **Labels with no faker** (`ADDRESS`, your own labels) keep using placeholders. Teach it yours:
+
+```python
+redactllm.set_faker("EMPLOYEE_ID", lambda value, rng: f"EMP-{rng.randint(0, 999999):06d}")
+```
+
+`configure(fake=True)` does the same as `set_policy(fake=True)`. Fakes are random, so a fake number
+can by chance belong to a real person (never to anyone in your request). Text the model invents that
+happens to equal a fake is restored too, which is why fakes avoid everything in the request.
 
 ## Production safety
 
