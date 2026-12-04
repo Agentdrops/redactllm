@@ -13,8 +13,10 @@ def make_gstin(first14: str = "27AAPFU0939F1Z") -> str:
 
 
 @pytest.fixture(autouse=True)
-def _clean(monkeypatch):
+def _clean(monkeypatch, tmp_path):
     monkeypatch.delenv("REDACTLLM_MODE", raising=False)
+    monkeypatch.delenv("REDACTLLM_ENABLED", raising=False)
+    monkeypatch.chdir(tmp_path)  # never pick up a developer's real .env
     redactllm.reset()
     yield
     redactllm.uninstall()

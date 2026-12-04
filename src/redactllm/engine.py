@@ -6,12 +6,12 @@ import contextlib
 import contextvars
 import hashlib
 import logging
-import os
 import re
 import threading
 from dataclasses import dataclass, field
 from typing import Callable, Dict, Iterable, Iterator, List, Mapping, Optional, Sequence
 
+from . import envfile
 from .detectors import Detector, LiteralDetector, PatternDetector, Span, builtin_detectors
 from .exceptions import ConfigError
 from .normalize import normalize
@@ -253,7 +253,7 @@ def configure(
     hash_salt: Optional[str] = None,
     log_counts: Optional[bool] = None,
 ) -> Config:
-    """Change global behaviour. ``REDACTLLM_MODE`` (env) always overrides ``mode``."""
+    """Change global behaviour. ``REDACTLLM_MODE`` (environment or ``.env``) always overrides ``mode``."""
     if mode is not None:
         if mode not in MODES:
             raise ConfigError(f"unknown mode {mode!r}; choose one of {MODES}")
@@ -273,8 +273,28 @@ def configure(
     return _config
 
 
+_FALSE = ("0", "false", "no", "off", "disabled")
+_TRUE = ("1", "true", "yes", "on", "enabled", "")
+
+
+def enabled() -> bool:
+    """``False`` when the kill switch ``REDACTLLM_ENABLED=false`` is set, in the environment or in
+    a ``.env`` file. Then redactllm does nothing at all: ``install()`` and ``wrap()`` patch nothing,
+    integrations pass requests through, and ``redact()`` returns text unchanged."""
+    raw = (envfile.get("REDACTLLM_ENABLED") or "").strip().lower()
+    if raw in _FALSE:
+        return False
+    if raw not in _TRUE:
+        logger.warning("redactllm: ignoring REDACTLLM_ENABLED=%r; use true or false", raw)
+    return True
+
+
 def effective_mode() -> str:
-    env = os.environ.get("REDACTLLM_MODE", "").strip().lower()
+    """The mode in force: ``off`` if disabled, else ``REDACTLLM_MODE`` (environment or ``.env``),
+    else the mode set with :func:`configure`."""
+    if not enabled():
+        return "off"
+    env = (envfile.get("REDACTLLM_MODE") or "").strip().lower()
     return env if env in MODES else _config.mode
 
 
@@ -325,6 +345,7 @@ def reset() -> None:
         _default = Redactor()
     _config.mode, _config.on_error, _config.log_counts = "redact", "block", True
     clear_listeners()
+    envfile.clear_cache()
 
 
 @contextlib.contextmanager

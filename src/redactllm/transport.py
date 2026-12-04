@@ -12,7 +12,7 @@ import json
 import logging
 from typing import Any, Dict, Optional, Tuple
 
-from .engine import Redactor, default_redactor, effective_mode, emit_audit, get_config
+from .engine import Redactor, default_redactor, effective_mode, emit_audit, enabled, get_config
 from .payloads import SSEProcessor, family, redact_payload, restore_json
 from .vault import Vault
 
@@ -255,6 +255,8 @@ def wrap(client: Any, redactor: Optional[Redactor] = None) -> Any:
             f"redactllm.wrap() does not know how to protect {type(client).__name__}. "
             "Pass an OpenAI/Anthropic client or an httpx/httpx2 client."
         )
+    if not enabled():
+        return client  # REDACTLLM_ENABLED=false: leave the client untouched
     ns = _module_classes(modname)
     is_async = isinstance(http, ns.mod.AsyncClient)
     T = ns.Async if is_async else ns.Sync
@@ -321,7 +323,11 @@ def install(*, redactor: Optional[Redactor] = None, sdks: Optional[tuple] = None
     Azure OpenAI and clients created inside LangChain or LiteLLM through these SDKs).
 
     Returns the list of SDKs that were patched. Call :func:`uninstall` to undo.
+    With ``REDACTLLM_ENABLED=false`` (environment or ``.env``) nothing is patched and ``[]`` is returned.
     """
+    if not enabled():
+        logger.info("redactllm: disabled by REDACTLLM_ENABLED; not patching any SDK")
+        return []
     patched = []
     for pkg, names in _SDK_CLASSES.items():
         if sdks is not None and pkg not in sdks:
