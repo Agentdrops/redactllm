@@ -45,6 +45,16 @@ class Entity:
 class RedactResult:
     text: str
     entities: List[Entity] = field(default_factory=list)
+    vault: Optional[Vault] = field(default=None, repr=False, compare=False)
+
+    def restore(self, text: str) -> str:
+        """Put back the values this result replaced, and only those: placeholders from any other
+        redaction stay as they are. Safe on a server shared by many users."""
+        return self.vault.restore(text) if self.vault is not None else text
+
+    def restore_partial(self, text: str, *, rules: Optional[Mapping[str, object]] = None, char: str = "*") -> str:
+        """Like :meth:`restore`, with part of each value hidden per label (``******2345``)."""
+        return self.vault.restore(text, resolve(rules, char)) if self.vault is not None else text
 
     @property
     def counts(self) -> Dict[str, int]:
@@ -229,8 +239,16 @@ class Redactor:
         return value
 
     def current_vault(self) -> Vault:
+        """The active :func:`session` vault, else this redactor's process-wide vault."""
         v = _session_vault.get()
         return v if v is not None else self.vault
+
+    def request_vault(self) -> Vault:
+        """The vault for one LLM call: the active :func:`session` vault if there is one, else a new
+        empty vault. Never the process-wide vault, so placeholders in one user's response can only
+        be restored with that same request's values, never another user's."""
+        v = _session_vault.get()
+        return v if v is not None else Vault()
 
     def redact(self, text: str, *, vault: Optional[Vault] = None) -> RedactResult:
         """Replace personal data in ``text``. Masked and faked values can be restored with :meth:`restore`."""
@@ -239,7 +257,7 @@ class Redactor:
         vault = vault if vault is not None else self.current_vault()
         spans = self.detect(text)
         if not spans:
-            return RedactResult(text)
+            return RedactResult(text, vault=vault)
         out, entities, pos = [], [], 0
         for s in spans:
             value = text[s.start : s.end]
@@ -249,7 +267,7 @@ class Redactor:
             pos = s.end
             entities.append(Entity(s.label, s.start, s.end, value, repl, action, s.score, s.source))
         out.append(text[pos:])
-        return RedactResult("".join(out), entities)
+        return RedactResult("".join(out), entities, vault)
 
     def restore(self, text: str, *, vault: Optional[Vault] = None) -> str:
         return (vault if vault is not None else self.current_vault()).restore(text)

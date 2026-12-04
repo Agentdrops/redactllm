@@ -81,7 +81,6 @@ def test_streaming_restored(flavor, piece):
 def test_streaming_is_incremental(flavor):
     """Events are forwarded as they arrive, not buffered until the end."""
     mod = importlib.import_module(flavor)
-    redactllm.redact("98450 12345")
     events = [
         b'data: {"choices":[{"index":0,"delta":{"content":"hi <PHO"}}]}\n\n',
         b'data: {"choices":[{"index":0,"delta":{"content":"NE_1> ok"}}]}\n\n',
@@ -92,7 +91,9 @@ def test_streaming_is_incremental(flavor):
         return mod.Response(200, headers={"content-type": "text/event-stream"}, content=iter(events))
 
     client = redactllm.http_client(flavor=flavor, transport=mod.MockTransport(handler))
-    with client.stream("POST", URL, json={"model": "m", "stream": True, "messages": []}) as resp:
+    with client.stream(
+        "POST", URL, json={"model": "m", "stream": True, "messages": [{"role": "user", "content": "call 98450 12345"}]}
+    ) as resp:
         chunks = list(resp.iter_bytes())
     assert len(chunks) == 3
     assert b'"hi "' in chunks[0] and b"98450 12345 ok" in chunks[1]
