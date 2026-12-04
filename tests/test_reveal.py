@@ -19,7 +19,10 @@ def test_default_rules_per_label(aadhaar):
         f"I'm Ravi Kumar, call +91 98450 12345, mail ravi@example.com, Aadhaar {aadhaar}, "
         "card 4111 1111 1111 1111, pay ravi@okhdfcbank, PAN AAPFU0939F, Flat 302, Sai Residency, Pune 411001"
     )
-    masked = redactllm.redact(text).text
+    known = {"PERSON": ["Ravi Kumar"], "ADDRESS": ["Flat 302, Sai Residency, Pune 411001"]}
+    with redactllm.context(known=known):
+        masked = redactllm.redact(text).text
+    assert "Ravi Kumar" not in masked and "Sai Residency" not in masked
     out = redactllm.restore_partial(masked)
     assert "Ravi Kumar" in out  # names are shown in full
     assert "Flat 302, Sai Residency, Pune 411001" in out  # and so are addresses
@@ -32,7 +35,8 @@ def test_default_rules_per_label(aadhaar):
 
 
 def test_custom_rules_and_char():
-    masked = redactllm.redact("I'm Ravi, call 98450 12345, mail ravi@example.com").text
+    with redactllm.context(known={"PERSON": ["Ravi"]}):
+        masked = redactllm.redact("I'm Ravi, call 98450 12345, mail ravi@example.com").text
     out = redactllm.restore_partial(masked, rules={"phone": 2, "PERSON": "hide", "EMAIL": "show"}, char="X")
     assert out == "I'm XXXX, call XXXXX XXX45, mail ravi@example.com"
     out = redactllm.restore_partial(masked, rules={"PHONE": lambda v: "[phone ending " + v[-2:] + "]"})

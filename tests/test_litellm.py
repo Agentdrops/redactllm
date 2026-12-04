@@ -44,7 +44,7 @@ def seen(monkeypatch):
 
 def test_completion_masks_and_restores(seen):
     resp = rl.completion(model="anthropic/claude-sonnet-5-5", messages=MESSAGES)
-    assert seen[0][-1]["content"] == "I'm <PERSON_1>, call me on <PHONE_1> or mail <EMAIL_1>"
+    assert seen[0][-1]["content"] == "I'm Ravi, call me on <PHONE_1> or mail <EMAIL_1>"
     assert seen[0][0]["content"] == "Be brief."
     assert resp.choices[0].message.content == f"We'll call {PHONE} today, ok?"
     assert MESSAGES[-1]["content"] == MSG  # the caller's list isn't modified
@@ -126,7 +126,7 @@ def test_audit_event(seen):
     events = []
     redactllm.on_redact(events.append)
     rl.completion(model="openai/gpt-6", messages=MESSAGES)
-    assert events[0]["integration"] == "litellm" and events[0]["counts"] == {"PERSON": 1, "PHONE": 1, "EMAIL": 1}
+    assert events[0]["integration"] == "litellm" and events[0]["counts"] == {"PHONE": 1, "EMAIL": 1}
 
 
 # --------------------------------------------------------------------------- proxy guardrail
@@ -140,7 +140,7 @@ async def test_guardrail_masks_and_restores():
     g = rl.RedactLLMGuardrail(guardrail_name="redactllm")
     data = {"model": "gpt-6", "messages": [dict(m) for m in MESSAGES], "litellm_call_id": "abc"}
     out = await g.async_pre_call_hook(None, None, data, "acompletion")
-    assert out["messages"][-1]["content"] == "I'm <PERSON_1>, call me on <PHONE_1> or mail <EMAIL_1>"
+    assert out["messages"][-1]["content"] == "I'm Ravi, call me on <PHONE_1> or mail <EMAIL_1>"
     assert all(PHONE not in json.dumps(v) for k, v in out.items() if k != "messages")  # nothing stashed in data
     resp = await g.async_post_call_success_hook(out, None, _response("Calling <PHONE_1>"))
     assert resp.choices[0].message.content == f"Calling {PHONE}"

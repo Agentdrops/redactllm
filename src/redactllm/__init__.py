@@ -34,9 +34,7 @@ from .core.config import (
 )
 from .core.redactor import Entity, Redactor, RedactResult, context, session
 from .core.vault import StreamRestorer, Vault
-from .detection.addresses import AddressDetector
 from .detection.base import Detector, PatternDetector, Span
-from .detection.names import PersonDetector
 from .exceptions import ConfigError, RedactionError, RedactLLMError
 from .http.transport import async_http_client, http_client, install, installed, uninstall, unwrap, wrap
 
@@ -89,12 +87,6 @@ def add_terms(label: str, terms: Iterable[str]) -> None:
     default_redactor().add_terms(label, terms)
 
 
-def add_names(first_names: Iterable[str] = (), surnames: Iterable[str] = ()) -> None:
-    """Add given names and surnames to the built-in name lists:
-    ``add_names(first_names=["Abhiram"], surnames=["Venkatachalam"])``."""
-    default_redactor().add_names(first_names, surnames)
-
-
 def allow_terms(terms: Iterable[str]) -> None:
     """Never redact inside these values (your support email, company name...)."""
     default_redactor().allow_terms(terms)
@@ -131,7 +123,6 @@ __all__ = [
     "set_policy",
     "add_pattern",
     "add_terms",
-    "add_names",
     "allow_terms",
     "add_detector",
     "context",
@@ -146,8 +137,6 @@ __all__ = [
     "StreamRestorer",
     "Detector",
     "PatternDetector",
-    "PersonDetector",
-    "AddressDetector",
     "Span",
     "RedactLLMError",
     "RedactionError",

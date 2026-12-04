@@ -2,14 +2,14 @@
 
 **Keep personal data out of LLM APIs, and put it back in the answer.**
 
-Your users type names, addresses, phone numbers, emails, Aadhaar and PAN numbers, card numbers and API keys into
+Your users type phone numbers, emails, Aadhaar and PAN numbers, card numbers and API keys into
 your AI app, and all of it goes straight to OpenAI, Anthropic or Google. redactllm masks it before
 the request leaves your server and restores it in the response, so your app works exactly as before
 and the provider never sees the real values.
 
 ```
 Your app:   "I'm Ravi, Aadhaar 2345 6789 0124, call 98450 12345"
-To the API: "I'm <PERSON_1>, Aadhaar <AADHAAR_1>, call <PHONE_1>"
+To the API: "I'm Ravi, Aadhaar <AADHAAR_1>, call <PHONE_1>"
 Model:      "Thanks! We'll call <PHONE_1> today."
 Your app:   "Thanks! We'll call 98450 12345 today."
 ```
@@ -19,9 +19,7 @@ Your app:   "Thanks! We'll call 98450 12345 today."
 - **OpenAI, Anthropic and Gemini formats:** Chat Completions, Responses API, Messages API,
   `generateContent`. Covers sync and async calls, tool-call arguments and tool results.
 - **India first:** Aadhaar (Verhoeff checksum), PAN, GSTIN (checksum), IFSC, UPI IDs, Indian phone
-  formats, passport and voter ID, names (honorifics, "my name is…", S/o, D/o, W/o, Indian name lists) and
-  Indian postal addresses (flat/house no, sector, nagar, road, near/opp., PIN codes, cities). Numbers
-  written in Hindi and other Indic digits (२३४५…) are caught too.
+  formats, passport and voter ID. Numbers written in Hindi and other Indic digits (२३४५…) are caught too.
 - **No LLMs, no models, no network calls:** detection is regex + checksums + context rules.
   It's fast (well under a millisecond for a typical prompt), deterministic and easy to audit.
 - **Safe to adopt in production:** dry-run mode, an explicit failure policy, an environment-variable
@@ -166,7 +164,7 @@ redactllm.restore_partial("Thanks <PERSON_1>, we'll call <PHONE_1> and mail <EMA
 | `EMAIL`, `UPI_ID` | first letter + domain: `r***@okhdfcbank` |
 | `IFSC` | bank code: `HDFC*******` |
 | `API_KEY`, `IP_ADDRESS` | first 4 / first 3 characters |
-| `PERSON`, `ADDRESS`, your own labels | in full |
+| `PERSON` (from `context(known=...)`) and your own labels | in full |
 
 Spaces, dashes and `+` are kept, so values keep their shape. Change any label with a function, an int
 (keep that many last characters), `"show"` or `"hide"`, and pick another mask character:
@@ -194,48 +192,9 @@ redactllm.restore_partial(text, rules={"PHONE": 2, "PERSON": "hide", "EMPLOYEE_I
 | `UPI_ID` | ravi@okhdfcbank, 9845012345@ybl | known UPI handles, or any handle near the word "UPI" |
 | `PASSPORT` | K1234567 | format + the word "passport" nearby |
 | `VOTER_ID` | ABC1234567 | format + "voter"/"EPIC" nearby |
-| `PERSON` | Mr. Ravi Kumar, Smt. Lakshmi, S/o Ramesh Kumar, "my name is Priya", Anitha Sharma | cue words + Indian name lists (see below) |
-| `ADDRESS` | Flat 302, Sai Residency, Koramangala, Bengaluru 560034 | Indian address structure (see below) |
 
 Checksums and context words matter: an order number that merely *looks* like an Aadhaar or a card
 fails the checksum and is left alone, so your prompts aren't over-redacted.
-
-### Names and addresses, without models
-
-`PERSON` is found from cues, never from a model:
-
-- **Honorifics:** Mr./Mrs./Ms./Dr./Prof., Shri/Sri/Smt./Kumari, Thiru/Thirumathi... `Mr. <PERSON_1>`
-  keeps the title so the model can still address the person politely.
-- **Self-introductions:** "my name is…", "myself…", "mera naam…", form labels like `Name:`,
-  `Father's name:`, `Patient name -`. Weaker cues ("I'm…", "this is…", "call me…") count only when
-  the word is a known name, so "I'm happy" and "this is great" are left alone.
-- **Relations:** S/o, D/o, W/o, C/o, "son of"... both the name after the marker and the one before it
-  (`Ravi Kumar S/o Ramesh Kumar`).
-- **Name lists:** capitalised runs that start with a common Indian given name or end with a common
-  surname (`Priya Venkataraman`, `Anitha Sharma`), initials with a name (`K.S. Ramesh`), and a name
-  followed by `ji`, `sir`, `garu`, `here` or `speaking`.
-
-Runs followed by a street or organisation word (`Rajiv Gandhi Road`, `Indira Gandhi Airport`,
-`Ganesh Chaturthi`) are place or festival names and are left alone. Teach it your users' names:
-
-```python
-redactllm.add_names(first_names=["Abhiram"], surnames=["Venkatachalam"])
-```
-
-`ADDRESS` is found from the structure of Indian addresses. Each part adds weight: flat, house or plot
-numbers (`Flat 302`, `H.No 12-3-456`, `#45`), 6-digit PIN codes, streets and areas (`MG Road`,
-`Indira Nagar`, `Sector 21`, `4th Cross`, `Sai Residency`), landmarks (`near Shiv Mandir`,
-`opp. SBI`), cities and states. Parts that sit together and add up to a house-level address are
-masked as one value; a cue like `Address:`, `R/o`, `I live at` or `deliver to` makes it easier.
-A street or a city on its own (`MG Road, Bengaluru`, `Mumbai 400001`) is not someone's address and
-is left alone, and so is a 6-digit number on its own (an OTP).
-
-```python
-redactllm.redact("Ravi Kumar S/o Ramesh Kumar, R/o Flat 302, Sai Residency, Indiranagar, Bengaluru 560038").text
-# '<PERSON_1> S/o <PERSON_2>, R/o <ADDRESS_1>'
-```
-
-Don't want them? `redactllm.set_policy({"PERSON": "allow", "ADDRESS": "allow"})`.
 
 ### Add your own
 
@@ -330,11 +289,8 @@ HTTP layer rather than patching SDK methods, it keeps working when the SDKs chan
 
 ## Limits (v0.1)
 
-- **Names and addresses** are found from cues and structure, not a model. A name with no cue that
-  isn't in the name lists ("Zorawar said...") is missed, and so are names written in Indic scripts and
-  addresses outside India's format. Well-known people (`Sachin Tendulkar`) are masked like anyone else.
-  For values you already know, `context(known=...)` is exact; use `add_names()` and `add_terms()` for
-  the rest.
+- **Names and addresses** aren't detected automatically yet (no models, by design). Cover them with
+  `context(known=...)` and `add_terms()`. Optional local name and address detection is on the roadmap.
 - **The google-genai SDK** isn't hooked by `install()` yet. The Gemini request format is supported
   when you call the REST API through an httpx client wrapped with `wrap()`/`http_client()`.
 - **LiteLLM:** `install()` only sees LiteLLM calls that go through the OpenAI SDK. For every other
@@ -352,6 +308,7 @@ HTTP layer rather than patching SDK methods, it keeps working when the SDKs chan
 
 ## Roadmap
 
+- Rule-based name and address cues (honorifics, "my name is…", Indian address structure)
 - google-genai integration
 - LiteLLM Proxy: `/v1/messages` and `/responses` endpoints
 - Optional local NER taggers (`redactllm[ner]`), never LLMs and never remote calls

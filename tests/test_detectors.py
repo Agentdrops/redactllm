@@ -125,7 +125,7 @@ def test_known_values_flexible_matching():
         found = labels("RAVI   KUMAR said call 98450 12345 or ९८४५०१२३४५")
     assert ("RAVI   KUMAR", "PERSON") in found
     assert ("98450 12345", "PHONE") in found and ("९८४५०१२३४५", "PHONE") in found
-    assert labels("Ravi said hi") == []  # only inside the context
+    assert labels("Ravi Kumar") == []  # only inside the context
 
 
 def test_custom_detector_class():

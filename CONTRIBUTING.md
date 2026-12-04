@@ -20,7 +20,7 @@ src/redactllm/
   core/            redactor.py (Redactor, sessions, known values), config.py (global config,
                    kill switch, audit hooks, default redactor), vault.py, envfile.py, normalize.py
   detection/       base.py (Span, Detector, PatternDetector, LiteralDetector), builtin.py (default
-                   rule set), validators.py, names.py, addresses.py, wordlists.py
+                   rule set), validators.py
   http/            transport.py (httpx patching), payloads.py (request formats), sse.py (streams)
   integrations/    LangChain, LiteLLM, Google ADK adapters
 ```

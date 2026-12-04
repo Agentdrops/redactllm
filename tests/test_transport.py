@@ -66,7 +66,7 @@ def stream_text(resp):
 def test_request_redacted_response_restored(flavor):
     client, server = client_for(flavor)
     resp = chat(client)
-    assert server.seen[-1][2]["messages"][0]["content"] == "I'm <PERSON_1>, call <PHONE_1>, mail <EMAIL_1>"
+    assert server.seen[-1][2]["messages"][0]["content"] == "I'm Ravi, call <PHONE_1>, mail <EMAIL_1>"
     assert resp.json()["choices"][0]["message"]["content"] == "Echo: " + MSG
 
 
@@ -112,7 +112,7 @@ def test_detect_mode_sends_original_and_audits(flavor):
     client, server = client_for(flavor)
     chat(client)
     assert server.seen[-1][2]["messages"][0]["content"] == MSG
-    assert events[-1]["counts"] == {"PERSON": 1, "PHONE": 1, "EMAIL": 1} and events[-1]["mode"] == "detect"
+    assert events[-1]["counts"] == {"PHONE": 1, "EMAIL": 1} and events[-1]["mode"] == "detect"
     assert "98450" not in json.dumps(events)  # audit never contains values
 
 

@@ -12,7 +12,6 @@ from typing import Callable, Dict, Iterable, Iterator, List, Mapping, Optional, 
 
 from ..detection.base import Detector, LiteralDetector, PatternDetector, Span
 from ..detection.builtin import builtin_detectors
-from ..detection.names import PersonDetector
 from ..exceptions import ConfigError
 from ..reveal import resolve
 from .normalize import normalize
@@ -140,14 +139,6 @@ class Redactor:
     def add_terms(self, label: str, terms: Iterable[str]) -> None:
         """Always redact these exact values (names, codenames, hostnames...)."""
         self.add_detector(LiteralDetector(_check_label(label), list(terms), score=0.99, source="terms"))
-
-    def add_names(self, first_names: Iterable[str] = (), surnames: Iterable[str] = ()) -> None:
-        """Teach the name detector more given names and surnames (case does not matter)."""
-        first_names, surnames = list(first_names), list(surnames)
-        with self._lock:
-            for det in self._detectors:
-                if isinstance(det, PersonDetector):
-                    det.add_names(first_names, surnames)
 
     def allow_terms(self, terms: Iterable[str]) -> None:
         """Never redact text inside these values (e.g. your support email or company name)."""

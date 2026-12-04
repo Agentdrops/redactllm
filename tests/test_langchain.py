@@ -104,7 +104,7 @@ def test_detect_mode_sends_original_and_reports(caplog):
     create_agent(model=model, middleware=[RedactionMiddleware()]).invoke({"messages": [HumanMessage(MSG)]})
     assert model.seen[0][-1].content == MSG
     assert events and events[0]["integration"] == "langchain"
-    assert events[0]["counts"] == {"PERSON": 1, "PHONE": 1, "EMAIL": 1}
+    assert events[0]["counts"] == {"PHONE": 1, "EMAIL": 1}
 
 
 def test_off_switch(monkeypatch):

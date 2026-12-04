@@ -7,9 +7,7 @@ from typing import Callable, List
 
 from ..core.normalize import digits_only
 from . import validators as v
-from .addresses import AddressDetector
 from .base import Detector, PatternDetector
-from .names import PersonDetector
 
 
 def _digits(fn: Callable[[str], bool]) -> Callable[[str], bool]:
@@ -36,9 +34,6 @@ def builtin_detectors() -> List[Detector]:
     """The default rule set. Order does not matter; overlaps are resolved by score."""
     upi_handles = "|".join(sorted(UPI_HANDLES, key=len, reverse=True))
     return [
-        # ---- names and addresses (cue words, name lists, address structure)
-        PersonDetector(),
-        AddressDetector(),
         # ---- global
         PatternDetector(
             "EMAIL",
